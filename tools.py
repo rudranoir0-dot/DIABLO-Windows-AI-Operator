@@ -874,3 +874,48 @@ from modules.document_intelligence import (
     read_document,
     search_document_content,
 )
+
+# Disk & volume management tools
+from modules.disk_manager import (
+    get_disk_layout,
+    plan_volume_merge,
+    shrink_volume,
+    extend_volume,
+    merge_adjacent_volumes,
+    open_disk_management,
+)
+
+# Deterministic batch folder organizer with undo
+from modules.folder_organizer import (
+    preview_folder_organization,
+    organize_folder_batch,
+    undo_last_organization,
+)
+
+_before_disk_run_tool = run_tool
+
+def run_tool(tool_name, arguments=None):
+    arguments = arguments or {}
+
+    disk_tools = {
+        "get_disk_layout": get_disk_layout,
+        "plan_volume_merge": plan_volume_merge,
+        "shrink_volume": shrink_volume,
+        "extend_volume": extend_volume,
+        "merge_adjacent_volumes": merge_adjacent_volumes,
+        "open_disk_management": open_disk_management,
+        "preview_folder_organization": preview_folder_organization,
+        "organize_folder_batch": organize_folder_batch,
+        "undo_last_organization": undo_last_organization,
+    }
+
+    function = disk_tools.get(tool_name)
+    if function:
+        try:
+            return function(**arguments)
+        except TypeError as error:
+            return f"Invalid arguments for {tool_name}: {error}"
+        except Exception as error:
+            return f"Tool execution failed: {error}"
+
+    return _before_disk_run_tool(tool_name, arguments)

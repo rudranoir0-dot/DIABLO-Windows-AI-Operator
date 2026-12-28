@@ -1,9 +1,11 @@
 import os
 import json
 import re
+import time
 from dotenv import load_dotenv
 from openai import OpenAI
 from tools import run_tool
+from modules.voice import check_voice_status, listen_and_transcribe, speak_text
 
 load_dotenv()
 
@@ -245,6 +247,65 @@ TOOLS = [
         "Rename a file or folder. new_name must be a filename, not a path.",
         {"source": string, "new_name": string},
         ["source", "new_name"]
+    ),
+
+    schema(
+        "get_disk_layout",
+        "Read-only map of all physical disks, partitions, drive letters, sizes, unallocated gaps, and Administrator elevation status.",
+        {},
+        []
+    ),
+    schema(
+        "plan_volume_merge",
+        "Read-only safety preflight check to verify whether remove_drive can be merged into keep_drive (checks same disk, adjacency, OS protection, and whether remove_drive has files).",
+        {"keep_drive": string, "remove_drive": string},
+        ["keep_drive", "remove_drive"]
+    ),
+    schema(
+        "shrink_volume",
+        "Non-destructively shrink a Windows volume by shrink_mb megabytes. Requires Administrator privileges and user confirmation.",
+        {"drive_letter": string, "shrink_mb": {"type": "integer", "minimum": 64}},
+        ["drive_letter", "shrink_mb"]
+    ),
+    schema(
+        "extend_volume",
+        "Extend a Windows volume into immediately adjacent unallocated space. Pass extend_mb=0 to extend to the maximum available size. Requires Administrator privileges and confirmation.",
+        {"drive_letter": string, "extend_mb": {"type": "integer", "minimum": 0}},
+        ["drive_letter", "extend_mb"]
+    ),
+    schema(
+        "merge_adjacent_volumes",
+        "Delete remove_drive and extend immediately-left keep_drive into the freed space. Always run plan_volume_merge first. Blocks OS/system drives and non-empty volumes unless allow_non_empty is true. Requires Administrator privileges and typed confirmation.",
+        {
+            "keep_drive": string,
+            "remove_drive": string,
+            "allow_non_empty": {"type": "boolean"}
+        },
+        ["keep_drive", "remove_drive", "allow_non_empty"]
+    ),
+    schema(
+        "open_disk_management",
+        "Launch the built-in Windows Disk Management console (diskmgmt.msc).",
+        {},
+        []
+    ),
+    schema(
+        "preview_folder_organization",
+        "Read-only dry-run preview showing how loose top-level files in desktop, documents, or downloads will be grouped into category folders (Documents, Spreadsheets, Images, Shortcuts, Archives, Code, etc.). Never moves files.",
+        {"location": {"type": "string", "enum": ["desktop", "documents", "downloads"]}},
+        ["location"]
+    ),
+    schema(
+        "organize_folder_batch",
+        "In ONE single deterministic batch, organize all loose top-level files in desktop, documents, or downloads into clean category subfolders and save an undo log. Never call move_file repeatedly for bulk organization; use this batch tool instead.",
+        {"location": {"type": "string", "enum": ["desktop", "documents", "downloads"]}},
+        ["location"]
+    ),
+    schema(
+        "undo_last_organization",
+        "Undo the most recent organize_folder_batch operation and restore every moved file back to its original folder.",
+        {},
+        []
     )
 ]
 
@@ -311,13 +372,10 @@ Use move_file, copy_file and rename_file for file organisation.
 Use read_file to inspect supported text files.
 
 For organisation requests:
-1. Search for the relevant files first.
-2. Inspect the results.
-3. Determine sensible categories from filenames and available context.
-4. Explain the proposed organisation briefly.
-5. Ask permission before moving or renaming files.
-6. Execute only approved operations.
-7. Verify the results.
+1. For bulk organization of Desktop, Documents, or Downloads, ALWAYS call preview_folder_organization first to show the exact plan without moving anything.
+2. When the user approves organizing the folder, call organize_folder_batch ONCE — NEVER loop move_file or create_folder one by one for bulk organization!
+3. If the user wants to revert an organization, call undo_last_organization.
+4. For moving a single specific file, use move_file with standard ASCII hyphens only.
 
 For subject-based organisation, do not pretend to know a document's subject from its filename alone. Read the file when possible or ask when uncertain.
 
@@ -325,8 +383,15 @@ PERMISSIONS:
 Always ask before creating files or folders.
 Always ask before moving, copying or renaming files.
 Always ask before closing applications.
-Never delete files.
+Never delete user files.
 Never overwrite existing files.
+
+DISK AND VOLUME MANAGEMENT:
+You HAVE built-in Windows disk and partition tools: get_disk_layout, plan_volume_merge, shrink_volume, extend_volume, merge_adjacent_volumes, and open_disk_management.
+- Always call get_disk_layout or plan_volume_merge FIRST before recommending or executing any shrink, extend, or volume merge.
+- Explain the exact preflight findings (disk number, adjacency, whether the removed drive has files, and whether Administrator elevation is active).
+- Never claim you cannot inspect or manage disk partitions — use the disk tools instead.
+- Never set allow_non_empty=true unless the user explicitly says they already backed up or want to wipe the data on the removed drive.
 
 FILE SAFETY:
 Only access Desktop, Documents and Downloads.
@@ -342,10 +407,35 @@ CONFIRMATION_REQUIRED = {
     "close_app",
     "open_app_for",
     "organize_duplicates",
+    "organize_folder_batch",
+    "undo_last_organization",
     "move_file",
     "copy_file",
-    "rename_file"
+    "rename_file",
+    "shrink_volume",
+    "extend_volume",
+    "merge_adjacent_volumes"
 }
+
+
+def _trim_messages(history, max_tail=8):
+    """Keep system prompt plus the most recent turns without leaving orphan tool messages."""
+    if len(history) <= max_tail + 1:
+        return history
+    tail = history[-max_tail:]
+    while tail and tail[0].get("role") == "tool":
+        tail.pop(0)
+    return [history[0]] + tail
+
+
+def _normalize_unicode_hyphens(value):
+    if isinstance(value, str):
+        return re.sub(r"[\u2010\u2011\u2012\u2013\u2014\u2212]", "-", value)
+    if isinstance(value, dict):
+        return {k: _normalize_unicode_hyphens(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_normalize_unicode_hyphens(v) for v in value]
+    return value
 
 
 def call_model():
@@ -353,6 +443,8 @@ def call_model():
 
     if ENGINE_MODE == "auto":
         providers = ["gemini", "groq"]
+    elif ENGINE_MODE == "groq" and "gemini" in CLIENTS:
+        providers = ["groq", "gemini"]
     else:
         providers = [ENGINE_MODE]
 
@@ -429,6 +521,18 @@ def call_model():
                         )
                         continue
 
+                    # Smart short backoff on HTTP 429 TPM rate limits
+                    if status == 429 and attempt == 0:
+                        wait_match = re.search(r"try again in\s+([0-9.]+)\s*(ms|s)", error_text)
+                        if wait_match:
+                            raw_wait = float(wait_match.group(1))
+                            wait_sec = raw_wait / 1000.0 if wait_match.group(2) == "ms" else raw_wait
+                            if wait_sec <= 8.0:
+                                sleep_for = round(wait_sec + 0.4, 1)
+                                print(f"Rate limit on {model}; waiting {sleep_for}s and retrying...")
+                                time.sleep(sleep_for)
+                                continue
+
                     failures.append((model, error))
                     break
 
@@ -447,6 +551,7 @@ def call_model():
 
 
 def execute_tool(name, arguments):
+    arguments = _normalize_unicode_hyphens(arguments or {})
     if name in CONFIRMATION_REQUIRED:
         labels = {
             "create_folder": "Create folder",
@@ -454,18 +559,36 @@ def execute_tool(name, arguments):
             "close_app": "Close application",
             "open_app_for": "Open application and close it after a delay",
             "organize_duplicates": "Move duplicate files in one batch",
+            "organize_folder_batch": "Organize loose top-level files into category folders (undoable via /undo)",
+            "undo_last_organization": "Restore all files from the last batch organization",
             "move_file": "Move file",
             "copy_file": "Copy file",
-            "rename_file": "Rename file"
+            "rename_file": "Rename file",
+            "shrink_volume": "Shrink Windows disk volume",
+            "extend_volume": "Extend Windows disk volume",
+            "merge_adjacent_volumes": "DESTRUCTIVE: Delete right-hand partition and merge into left volume"
         }
 
         print(f"\nPermission required: {labels[name]}")
         print(json.dumps(arguments, indent=2, ensure_ascii=False))
 
-        approval = input("Allow this action? (y/n): ").strip().lower()
+        if name == "merge_adjacent_volumes":
+            keep_l = str(arguments.get("keep_drive", "")).strip().upper().rstrip(":\\/")
+            rem_l = str(arguments.get("remove_drive", "")).strip().upper().rstrip(":\\/")
+            expected_phrase = f"MERGE {keep_l}+{rem_l}"
+            print(
+                f"WARNING: This permanently removes partition {rem_l}: and extends {keep_l}:."
+            )
+            approval = input(
+                f"Type exactly '{expected_phrase}' to proceed (or anything else to cancel): "
+            ).strip()
+            if approval != expected_phrase:
+                return "User did not type the exact confirmation phrase. Volume merge cancelled."
+        else:
+            approval = input("Allow this action? (y/n): ").strip().lower()
 
-        if approval not in ("y", "yes"):
-            return "User denied permission. Action cancelled."
+            if approval not in ("y", "yes"):
+                return "User denied permission. Action cancelled."
 
     try:
         result = run_tool(name, arguments)
@@ -480,24 +603,116 @@ print("=" * 48)
 print("AI Core  : " + MODEL)
 print("Provider : " + active_engine.upper())
 print("Mode     : " + ENGINE_MODE.upper())
-print("Modules  : Application Manager, File Manager")
-print("Commands : /audit | /filetypes | /largefiles | /oldfiles | /duplicates | /readfile | /searchcontent")
+print("Modules  : App Manager, File Manager, Batch Organizer, Disk Manager, Voice")
+print("Commands : /voice | /listen | /speak on|off | /disks | /preview desktop | /organize desktop | /undo")
 print("Type 'exit' to quit.")
 print("=" * 48)
+
+VOICE_MODE = False
+SPEAK_RESPONSES = False
+
+
+def _say(text):
+    if SPEAK_RESPONSES:
+        speak_text(text)
 
 
 while True:
     try:
-        user = input("\nYou > ").strip()
+        if VOICE_MODE:
+            heard = listen_and_transcribe(CLIENTS.get("groq"))
+            if not heard:
+                choice = input("[VOICE] Press Enter to listen again, type a command, or 'text' for keyboard mode > ").strip()
+                if choice.lower() in ("text", "stop voice", "/voice", "keyboard"):
+                    VOICE_MODE = False
+                    print("Switched back to keyboard mode.")
+                    continue
+                if not choice:
+                    continue
+                user = choice
+            else:
+                print(f"You (voice) > {heard}")
+                user = heard
+                if user.lower().strip(".!? ") in ("stop voice", "voice off", "text mode", "keyboard mode"):
+                    VOICE_MODE = False
+                    print("Switched back to keyboard mode.")
+                    _say("Voice mode turned off.")
+                    continue
+        else:
+            user = input("\nYou > ").strip()
 
-        if user.lower() in ("exit", "quit"):
+        if user.lower().strip(".!? ") in ("exit", "quit", "stop diablo", "goodbye diablo"):
             print("Operator stopped.")
+            _say("Diablo operator offline.")
             break
 
         if not user:
             continue
 
         command = user.lower()
+
+        if command in ("/voice", "/voice on", "/voice off"):
+            if command == "/voice off":
+                VOICE_MODE = False
+            elif command == "/voice on":
+                VOICE_MODE = True
+                SPEAK_RESPONSES = True
+            else:
+                VOICE_MODE = not VOICE_MODE
+                if VOICE_MODE:
+                    SPEAK_RESPONSES = True
+            state_txt = "ON (hands-free listening + spoken replies)" if VOICE_MODE else "OFF (keyboard mode)"
+            print(f"DIABLO Voice Mode: {state_txt}")
+            if VOICE_MODE:
+                print(check_voice_status("groq" in CLIENTS))
+                _say("Voice mode activated. I am listening.")
+            continue
+
+        if command in ("/listen", "/v"):
+            heard = listen_and_transcribe(CLIENTS.get("groq"))
+            if not heard:
+                continue
+            print(f"You (voice) > {heard}")
+            user = heard
+            command = user.lower()
+
+        if command in ("/speak on", "/tts on"):
+            SPEAK_RESPONSES = True
+            print("Spoken replies enabled.")
+            _say("Spoken replies enabled.")
+            continue
+
+        if command in ("/speak off", "/tts off"):
+            SPEAK_RESPONSES = False
+            print("Spoken replies disabled.")
+            continue
+
+        if command == "/voicestatus":
+            print(check_voice_status("groq" in CLIENTS))
+            continue
+
+        if command.startswith("/preview"):
+            parts = command.split()
+            loc = parts[1] if len(parts) > 1 else "desktop"
+            out = run_tool("preview_folder_organization", {"location": loc})
+            print("\n" + str(out))
+            _say(str(out))
+            continue
+
+        if command.startswith("/organize"):
+            parts = command.split()
+            loc = parts[1] if len(parts) > 1 else "desktop"
+            print("\n" + str(run_tool("preview_folder_organization", {"location": loc})))
+            out = execute_tool("organize_folder_batch", {"location": loc})
+            print("\n" + str(out))
+            _say(str(out))
+            continue
+
+        if command == "/undo":
+            out = execute_tool("undo_last_organization", {})
+            print("\n" + str(out))
+            _say(str(out))
+            continue
 
         if command in ("/switch groq", "/groq"):
             if "groq" not in CLIENTS:
@@ -580,13 +795,20 @@ while True:
             continue
 
         if command == "/help":
-            print("/switch groq   - Use Groq")
-            print("/switch gemini - Use Gemini")
-            print("/switch auto   - Gemini with Groq model-pool fallback")
-            print("/models        - List available Groq models")
-            print("/refreshmodels - Refresh the Groq model list")
-            print("/status        - Show current AI provider")
-            print("/exit          - Exit DIABLO")
+            print("/voice            - Toggle continuous Voice Mode (speak & listen)")
+            print("/listen  (or /v)  - Speak a single voice command")
+            print("/speak on | off   - Toggle spoken Windows TTS replies")
+            print("/voicestatus      - Check microphone and Whisper STT status")
+            print("/disks            - Show physical disks, partitions & free space")
+            print("/preview desktop  - Dry-run preview of batch folder organization")
+            print("/organize desktop - Organize loose files in 1 batch (undoable)")
+            print("/undo             - Undo the last batch folder organization")
+            print("/switch groq      - Use Groq")
+            print("/switch gemini    - Use Gemini")
+            print("/switch auto      - Gemini with Groq model-pool fallback")
+            print("/models           - List available Groq models")
+            print("/status           - Show current AI provider")
+            print("exit              - Exit DIABLO")
             continue
 
         # DIRECT SYSTEM MONITOR COMMANDS
@@ -599,6 +821,8 @@ while True:
             "/health": "get_system_report",
             "/processes": "get_process_report",
             "/storage": "get_storage_report",
+            "/disks": "get_disk_layout",
+            "/partitions": "get_disk_layout",
             "/network": "get_network_report",
         }
 
@@ -926,10 +1150,10 @@ while True:
                 print("FILE MANAGER ERROR:", type(file_error).__name__, str(file_error))
             continue
 
-        messages = [messages[0]] + messages[-10:]
-
+        messages = _trim_messages(messages, max_tail=8)
         messages.append({"role": "user", "content": user})
 
+        seen_calls = set()
         for _ in range(8):
             response = call_model()
             message = response.choices[0].message
@@ -939,6 +1163,7 @@ while True:
             if not message.tool_calls:
                 cleaned = re.sub(r"\*\*(.*?)\*\*", r"\1", message.content or "Task completed.")
                 print("\nAI > " + cleaned)
+                _say(cleaned)
                 break
 
             for call in message.tool_calls:
@@ -946,7 +1171,15 @@ while True:
 
                 try:
                     arguments = json.loads(call.function.arguments or "{}")
-                    result = execute_tool(name, arguments)
+                    sig = (name, json.dumps(_normalize_unicode_hyphens(arguments), sort_keys=True))
+                    if sig in seen_calls:
+                        result = (
+                            "STOP: This exact tool call was already executed in this turn. "
+                            "Do not repeat it; summarize the current result clearly for the user."
+                        )
+                    else:
+                        seen_calls.add(sig)
+                        result = execute_tool(name, arguments)
                 except json.JSONDecodeError:
                     result = "Invalid tool arguments."
                 except Exception as error:
@@ -955,13 +1188,14 @@ while True:
                 messages.append({
                     "role": "tool",
                     "tool_call_id": call.id,
-                    "content": str(result)[:2500]
+                    "content": str(result)[:2200]
                 })
         else:
-            print("\nAI > I reached the execution limit for this request.")
+            msg = "I reached the execution limit for this request."
+            print("\nAI > " + msg)
+            _say(msg)
 
-        if len(messages) > 35:
-            messages = [messages[0]] + messages[-24:]
+        messages = _trim_messages(messages, max_tail=12)
 
     except KeyboardInterrupt:
         print("\nOperator stopped.")

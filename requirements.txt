@@ -6,3 +6,5 @@ httpx
 pypdf
 python-docx
 openpyxl
+sounddevice
+numpy
