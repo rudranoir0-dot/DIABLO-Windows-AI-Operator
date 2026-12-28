@@ -42,13 +42,25 @@ if not CLIENTS:
     raise RuntimeError("No valid AI API keys found. Check your .env file.")
 
 GROQ_MODEL_PRIORITY = [
+    "llama-3.3-70b-versatile",
+    "meta-llama/llama-4-scout-17b-16e-instruct",
     "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
     "qwen/qwen3.8-27b",
+    "llama-3.1-8b-instant",
+]
+
+GEMINI_MODEL_PRIORITY = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash",
 ]
 
 GROQ_MODELS = []
 GROQ_MODEL_DISCOVERY_ERROR = None
+GEMINI_MODELS = []
+GEMINI_MODEL_DISCOVERY_ERROR = None
+
 
 def refresh_groq_models():
     """Discover supported Groq models available to this API key."""
@@ -78,25 +90,59 @@ def refresh_groq_models():
         )
         return []
 
-if not CLIENTS:
-    raise RuntimeError("No valid AI API keys found. Check your .env file.")
+
+def refresh_gemini_models():
+    """Discover supported Gemini models available to this API key."""
+    global GEMINI_MODELS, GEMINI_MODEL_DISCOVERY_ERROR
+
+    if "gemini" not in CLIENTS:
+        GEMINI_MODELS = []
+        GEMINI_MODEL_DISCOVERY_ERROR = "Gemini API key unavailable."
+        return []
+
+    try:
+        result = CLIENTS["gemini"].models.list()
+        account_models = {
+            item.id.removeprefix("models/") for item in result.data
+        }
+        GEMINI_MODELS = [
+            model for model in GEMINI_MODEL_PRIORITY
+            if model in account_models
+        ]
+        if not GEMINI_MODELS:
+            GEMINI_MODELS = ["gemini-2.5-flash"]
+        GEMINI_MODEL_DISCOVERY_ERROR = None
+        return GEMINI_MODELS
+    except Exception as error:
+        GEMINI_MODELS = ["gemini-2.5-flash"]
+        GEMINI_MODEL_DISCOVERY_ERROR = type(error).__name__ + ": " + str(error)
+        return GEMINI_MODELS
+
 
 # Discover models at startup instead of assuming a model is available.
+refresh_gemini_models()
 refresh_groq_models()
 
 MODELS = {
-    "gemini": "gemini-3.6-flash",
-    "groq": GROQ_MODELS[0] if GROQ_MODELS else None
+    "gemini": GEMINI_MODELS[0] if GEMINI_MODELS else None,
+    "groq": GROQ_MODELS[0] if GROQ_MODELS else None,
 }
 
-if not GROQ_MODELS and "gemini" not in CLIENTS:
+if not GROQ_MODELS and not GEMINI_MODELS:
     raise RuntimeError(
-        "No supported Groq models were discovered and Gemini is unavailable. "
-        "Check your API access."
+        "No supported Gemini or Groq models were discovered. Check your API keys in .env."
     )
 
-ENGINE_MODE = "groq" if GROQ_MODELS else "gemini"
-active_engine = ENGINE_MODE
+if GEMINI_MODELS and GROQ_MODELS:
+    ENGINE_MODE = "auto"
+    active_engine = "gemini"
+elif GEMINI_MODELS:
+    ENGINE_MODE = "gemini"
+    active_engine = "gemini"
+else:
+    ENGINE_MODE = "groq"
+    active_engine = "groq"
+
 MODEL = MODELS[active_engine]
 
 
@@ -585,22 +631,15 @@ def call_model():
             continue
 
         if engine == "groq":
-            candidates = list(GROQ_MODELS)
-
+            candidates = list(GROQ_MODELS) or refresh_groq_models()
             if not candidates:
-                candidates = refresh_groq_models()
-
-            if not candidates:
-                failures.append((
-                    engine,
-                    RuntimeError(
-                        "No supported Groq models available. "
-                        + str(GROQ_MODEL_DISCOVERY_ERROR or "")
-                    )
-                ))
+                failures.append((engine, RuntimeError("No Groq models available.")))
                 continue
         else:
-            candidates = [MODELS[engine]]
+            candidates = list(GEMINI_MODELS) or refresh_gemini_models()
+            if not candidates:
+                failures.append((engine, RuntimeError("No Gemini models available.")))
+                continue
 
         for model in candidates:
             for attempt in range(2):
@@ -1025,14 +1064,20 @@ while True:
             continue
 
         if command == "/models":
-            print("AVAILABLE GROQ MODELS")
+            print("AVAILABLE GEMINI MODELS")
+            if GEMINI_MODELS:
+                for index, model in enumerate(GEMINI_MODELS, 1):
+                    label = "ACTIVE" if model == MODEL and active_engine == "gemini" else "available"
+                    print(f"{index}. {model} [{label}]")
+            else:
+                print("None discovered.")
+            print("\nAVAILABLE GROQ MODELS")
             if GROQ_MODELS:
                 for index, model in enumerate(GROQ_MODELS, 1):
                     label = "ACTIVE" if model == MODEL and active_engine == "groq" else "available"
                     print(f"{index}. {model} [{label}]")
             else:
-                print("No supported Groq models discovered.")
-                print(GROQ_MODEL_DISCOVERY_ERROR or "")
+                print("None discovered.")
             continue
 
         if command == "/refreshmodels":
@@ -1427,6 +1472,7 @@ while True:
         messages.append({"role": "user", "content": user})
 
         seen_calls = set()
+        last_tool_result = ""
         for _ in range(8):
             response = call_model()
             message = response.choices[0].message
@@ -1434,7 +1480,10 @@ while True:
             messages.append(message.model_dump(exclude_none=True))
 
             if not message.tool_calls:
-                cleaned = re.sub(r"\*\*(.*?)\*\*", r"\1", message.content or "Task completed.")
+                raw_reply = (message.content or "").strip()
+                if not raw_reply:
+                    raw_reply = last_tool_result or "Done."
+                cleaned = re.sub(r"\*\*(.*?)\*\*", r"\1", raw_reply)
                 print("\nAI > " + cleaned)
                 _say(cleaned)
                 break
@@ -1458,10 +1507,11 @@ while True:
                 except Exception as error:
                     result = f"Action failed: {error}"
 
+                last_tool_result = str(result)
                 messages.append({
                     "role": "tool",
                     "tool_call_id": call.id,
-                    "content": str(result)[:2200]
+                    "content": last_tool_result[:2200]
                 })
         else:
             msg = "I reached the execution limit for this request."

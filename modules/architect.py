@@ -275,8 +275,12 @@ def ask_architect(
     return "Architect Brain unavailable right now (" + "; ".join(errors) + ")."
 
 
-def delegate_to_antigravity(prompt: str, project: str = "diablo") -> str:
-    """Delegate a coding or reasoning task to the official Google Antigravity CLI (`agy`)."""
+def delegate_to_antigravity(prompt: str, project: str = "diablo", mode: str = "plan") -> str:
+    """Delegate a coding or review question to the official Google Antigravity CLI (`agy`).
+
+    Defaults to `--mode plan` (read-only workspace inspection) so non-interactive `--print`
+    reviews never stall on shell-command permission prompts.
+    """
     cleaned = (prompt or "").strip()
     if not cleaned:
         return "Provide a prompt to send to Antigravity."
@@ -294,9 +298,22 @@ def delegate_to_antigravity(prompt: str, project: str = "diablo") -> str:
     except Exception:
         cwd = Path.home() / "Desktop" / "desktop" / "WindowsAI"
 
+    safe_mode = mode if mode in {"plan", "accept-edits"} else "plan"
+    cmd = [
+        agy_bin,
+        "--print",
+        cleaned,
+        "--mode",
+        safe_mode,
+        "--add-dir",
+        str(cwd),
+        "--print-timeout",
+        "90s",
+    ]
+
     try:
         proc = subprocess.run(
-            [agy_bin, "--print", cleaned, "--print-timeout", "90s"],
+            cmd,
             cwd=str(cwd),
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -311,8 +328,11 @@ def delegate_to_antigravity(prompt: str, project: str = "diablo") -> str:
                 "Antigravity CLI needs sign-in first. Open PowerShell and run: agy login\n"
                 f"Details: {combined[:500]}"
             )
-        return f"[ANTIGRAVITY // {cwd.name}]\n{combined[-2000:] or '(completed with no output)'}"
+        # Strip markdown file:// links so spoken replies sound clean and natural
+        import re
+        pretty = re.sub(r"\[([^\]]+)\]\(file:///[^)]+\)", r"\1", combined)
+        return f"[ANTIGRAVITY // {cwd.name}]\n{pretty[-2000:] or '(completed with no output)'}"
     except subprocess.TimeoutExpired:
-        return "Antigravity task exceeded the 120-second wait window."
+        return "Antigravity task exceeded the 90-second wait window."
     except Exception as exc:
         return f"Could not invoke Antigravity CLI: {exc}"
