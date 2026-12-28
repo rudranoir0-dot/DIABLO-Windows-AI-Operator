@@ -188,7 +188,7 @@ def test_architect_security_guardrails_and_antigravity_fallback(tmp_path: Path, 
     assert "Blocked: reading secret .env" in env_block
 
     # Missing agy CLI degrades gracefully without crashing
-    monkeypatch.setattr(architect.shutil, "which", lambda _cmd: None)
+    monkeypatch.setattr(architect, "_find_agy_binary", lambda: None)
     fb = architect.delegate_to_antigravity("build project 06", project="demo")
     assert "not installed on PATH" in fb
 

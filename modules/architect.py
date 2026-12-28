@@ -93,6 +93,16 @@ def _git_quick_info(repo_dir: Path) -> str:
         return "git info unavailable"
 
 
+def _find_agy_binary() -> str | None:
+    found = shutil.which("agy")
+    if found:
+        return found
+    default_win = Path.home() / "AppData" / "Local" / "agy" / "bin" / "agy.exe"
+    if default_win.is_file():
+        return str(default_win)
+    return None
+
+
 def list_my_projects() -> str:
     """List RudraNoir's approved local code repositories with live Git branch and commit status."""
     lines = ["================ REGISTERED CODE PROJECTS ================"]
@@ -107,11 +117,11 @@ def list_my_projects() -> str:
         else:
             lines.append(f"- {alias:<10} : (not found at {path})")
 
-    agy_path = shutil.which("agy")
+    agy_path = _find_agy_binary()
     lines.extend(
         [
             "",
-            f"Antigravity CLI (agy): {'INSTALLED (' + agy_path + ')' if agy_path else 'Not installed (using built-in Architect Brain)'}",
+            f"Antigravity CLI (agy): {'CONNECTED (' + agy_path + ')' if agy_path else 'Not installed (using built-in Architect Brain)'}",
             "==========================================================",
         ]
     )
@@ -266,12 +276,12 @@ def ask_architect(
 
 
 def delegate_to_antigravity(prompt: str, project: str = "diablo") -> str:
-    """Delegate a coding task to the official Google Antigravity CLI (`agy`) if installed."""
+    """Delegate a coding or reasoning task to the official Google Antigravity CLI (`agy`)."""
     cleaned = (prompt or "").strip()
     if not cleaned:
-        return "Provide a task prompt to send to Antigravity."
+        return "Provide a prompt to send to Antigravity."
 
-    agy_bin = shutil.which("agy")
+    agy_bin = _find_agy_binary()
     if not agy_bin:
         return (
             "The official Antigravity CLI ('agy') is not installed on PATH yet. "
@@ -286,15 +296,23 @@ def delegate_to_antigravity(prompt: str, project: str = "diablo") -> str:
 
     try:
         proc = subprocess.run(
-            [agy_bin, cleaned],
+            [agy_bin, "--print", cleaned, "--print-timeout", "90s"],
             cwd=str(cwd),
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=100,
         )
-        combined = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
-        return f"[ANTIGRAVITY CLI // {cwd.name}]\n{combined[-1800:] or '(completed with no output)'}"
+        stdout = (proc.stdout or "").strip()
+        stderr = (proc.stderr or "").strip()
+        combined = stdout or stderr
+        if proc.returncode != 0 and ("login" in combined.lower() or "auth" in combined.lower()):
+            return (
+                "Antigravity CLI needs sign-in first. Open PowerShell and run: agy login\n"
+                f"Details: {combined[:500]}"
+            )
+        return f"[ANTIGRAVITY // {cwd.name}]\n{combined[-2000:] or '(completed with no output)'}"
     except subprocess.TimeoutExpired:
-        return "Antigravity CLI task is still running and exceeded the 120s wait window."
+        return "Antigravity task exceeded the 120-second wait window."
     except Exception as exc:
         return f"Could not invoke Antigravity CLI: {exc}"
