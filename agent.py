@@ -485,6 +485,12 @@ TOOLS = [
         []
     ),
     schema(
+        "open_folder",
+        "Open a specific approved folder (or highlight a specific file) directly in Windows File Explorer. Accepts exact paths or shortcuts like 'screenshots', 'logs', 'desktop', 'documents', 'downloads', 'diablo', 'portfolio'. Use this instead of open_app('File Explorer').",
+        {"path": string},
+        ["path"]
+    ),
+    schema(
         "click_screen",
         "Click at bounds-checked (x, y) coordinates on screen. Always inspect or find_on_screen first. Requires user confirmation.",
         {
@@ -612,6 +618,7 @@ You HAVE project-aware developer tools: list_my_projects, inspect_project_code, 
 SCREEN AWARENESS & CONTROLLED UI INTERACTION:
 You HAVE live screen awareness tools: get_screen_info, inspect_screen, find_on_screen, save_screenshot, click_screen, type_on_screen, press_hotkey, and scroll_screen.
 - When the user asks what is on their screen, asks you to read an error/window, or asks to click/type/scroll on the desktop, use inspect_screen or find_on_screen first.
+- When the user asks to open a specific folder or reveal a saved screenshot/report, ALWAYS call open_folder with that exact path (or 'screenshots' / 'logs') instead of open_app('File Explorer').
 - Never guess click coordinates blindly — locate them with find_on_screen first, and remember all click/type/hotkey/scroll actions require user confirmation.
 
 FILE SAFETY:

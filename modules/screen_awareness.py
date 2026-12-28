@@ -110,6 +110,51 @@ def save_screenshot(filename: str = "") -> str:
     return f"Saved screenshot ({img.size[0]}x{img.size[1]}) to: {out_path}"
 
 
+def open_folder(path: str) -> str:
+    """Open an approved folder or highlight a specific file directly in Windows File Explorer."""
+    import subprocess
+
+    raw = (path or "").strip().strip('"')
+    aliases = {
+        "screenshots": SCREENSHOTS_DIR,
+        "logs": BASE_DIR / "logs",
+        "diablo": BASE_DIR,
+        "desktop": Path.home() / "Desktop",
+        "documents": Path.home() / "Documents",
+        "downloads": Path.home() / "Downloads",
+        "portfolio": Path.home() / "Cybersecurity-Portfolio",
+    }
+
+    target = aliases.get(raw.lower())
+    if target is None:
+        candidate = Path(raw)
+        if not candidate.is_absolute():
+            candidate = (BASE_DIR / raw).resolve()
+        else:
+            candidate = candidate.resolve()
+        target = candidate
+
+    approved_roots = [
+        (Path.home() / "Desktop").resolve(),
+        (Path.home() / "Documents").resolve(),
+        (Path.home() / "Downloads").resolve(),
+        (Path.home() / "Cybersecurity-Portfolio").resolve(),
+        BASE_DIR.resolve(),
+    ]
+    if not any(target == root or root in target.parents for root in approved_roots):
+        return f"Blocked: '{target}' is outside approved user/project folders."
+
+    if not target.exists():
+        return f"Path not found: {target}"
+
+    if target.is_file():
+        subprocess.Popen(["explorer.exe", f"/select,{target}"])
+        return f"Opened File Explorer highlighting: {target}"
+
+    subprocess.Popen(["explorer.exe", str(target)])
+    return f"Opened folder in File Explorer: {target}"
+
+
 def inspect_screen_with_vision(
     question: str,
     clients: dict[str, Any],

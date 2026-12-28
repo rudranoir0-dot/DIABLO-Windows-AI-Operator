@@ -924,6 +924,7 @@ from modules.architect import (
 from modules.screen_awareness import (
     get_screen_info,
     save_screenshot,
+    open_folder,
     click_screen,
     type_on_screen,
     press_hotkey,
@@ -966,6 +967,7 @@ def run_tool(tool_name, arguments=None):
         "delegate_to_antigravity": delegate_to_antigravity,
         "get_screen_info": get_screen_info,
         "save_screenshot": save_screenshot,
+        "open_folder": open_folder,
         "click_screen": click_screen,
         "type_on_screen": type_on_screen,
         "press_hotkey": press_hotkey,
