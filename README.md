@@ -67,7 +67,12 @@ flowchart LR
 - **Non-Destructive:** Leaves existing subfolders and Office temp lock files (`~$*`) untouched and never overwrites files.
 - **1-Click Undo (`/undo`):** Writes a move manifest (`logs/last_organize_manifest.json`) so every moved file can be restored back to its original path anytime.
 
-### 4. System Monitor & Application Control (`tools.py`, `modules/applications.py`)
+### 4. Architect / Dev Co-Pilot & Optional Antigravity CLI Bridge (`modules/architect.py`)
+- **Project-Aware Dev Tools (`/projects`, `/test <project>`):** Inspects Git branch/status across your local repos (`diablo`, `Cybersecurity-Portfolio`, `rudranoir0-dot`), reads/searches source code with path-traversal and `.env` protection, and executes project `pytest` suites.
+- **Two-Agent Consultation (`/architect <question>`):** Escalates deep debugging, architecture, or cybersecurity design questions to DIABLO's dedicated Senior Architect persona (prefers Gemini, falls back to Groq).
+- **Official Antigravity CLI Bridge (`/antigravity <task>`):** Auto-detects `agy` on PATH and delegates tasks with user confirmation when installed (degrades gracefully to the built-in Architect Brain otherwise).
+
+### 5. System Monitor & Application Control (`tools.py`, `modules/applications.py`)
 - Live CPU, RAM, OS, uptime, battery, top memory processes, drive capacity, and network adapter telemetry (`/system`, `/processes`, `/storage`, `/network`).
 - Start Menu application discovery, launching, running-window inspection, graceful closing, and timed app launch (`open calculator for 5 seconds`).
 
@@ -89,6 +94,7 @@ DIABLO-Windows-AI-Operator/
 ├── tools.py                          # Unified tool dispatcher
 ├── modules/
 │   ├── applications.py               # Start Menu discovery & app control
+│   ├── architect.py                  # Dev Co-Pilot, pytest runner, Architect Brain & agy bridge
 │   ├── disk_manager.py               # Guarded Windows partition layout, resize & merge
 │   ├── document_intelligence.py      # Bounded extraction & 3-layer document search
 │   ├── duplicate_organizer.py        # SHA-256 batch duplicate quarantine
@@ -139,6 +145,8 @@ Copy-Item .env.example .env
 |---|---|---|
 | **Voice** | `/voice` · `/listen` · `/voicepick andrew` | Hands-free voice, single capture & neural voice switcher |
 | **Voice** | `/bargein high\|medium\|low` · `/speak on\|off` | Tune interrupt sensitivity & spoken replies |
+| **Dev Co-Pilot** | `/projects` · `/test diablo` | Inspect local Git repos & run project `pytest` suites |
+| **Dev Co-Pilot** | `/architect <q>` · `/antigravity <q>` | Consult Senior Architect brain or delegate to `agy` CLI |
 | **Security** | `/secposture` · `/ports` · `/startup` · `/hash <file>` | Defender/Firewall/UAC, open ports/PIDs, startup keys & SHA-256 |
 | **Workflows** | `/brief` · `/secaudit` | Multi-step Morning Brief & Security Audit (saves Markdown reports) |
 | **Memory** | `/remember <note>` · `/memory` · `/forget <id>` | Persist user preferences locally across restarts |

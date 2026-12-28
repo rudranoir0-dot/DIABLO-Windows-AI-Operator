@@ -13,6 +13,7 @@ from modules.voice import (
     speak_text,
 )
 from modules.memory import get_memory_prompt_block
+from modules.architect import ask_architect
 
 load_dotenv()
 
@@ -367,6 +368,47 @@ TOOLS = [
         "Run the multi-step Defensive Security Audit workflow (Security Posture + Listening Ports + Startup Persistence) and save a Markdown report.",
         {"save_report": {"type": "boolean"}},
         []
+    ),
+    schema(
+        "list_my_projects",
+        "List RudraNoir's registered local code repositories (diablo, portfolio, profile) with live Git branch, status, and latest commit.",
+        {},
+        []
+    ),
+    schema(
+        "inspect_project_code",
+        "Read bounded lines of a source code file inside an approved project (e.g. project='diablo', filepath='agent.py').",
+        {
+            "project": string,
+            "filepath": string,
+            "start_line": {"type": "integer", "minimum": 1},
+            "max_lines": {"type": "integer", "minimum": 1, "maximum": 200}
+        },
+        ["project", "filepath"]
+    ),
+    schema(
+        "search_project_code",
+        "Search across source code and docs inside an approved project folder (diablo, portfolio, profile, or a portfolio subproject).",
+        {"project": string, "query": string},
+        ["project", "query"]
+    ),
+    schema(
+        "run_project_tests",
+        "Run the pytest suite inside an approved project (e.g. 'diablo', '02-Phishing-Email-Analyzer', '03-Packet-Analyzer', '04-VirusTotal-Malware-Detector').",
+        {"project": string},
+        ["project"]
+    ),
+    schema(
+        "ask_architect",
+        "Consult DIABLO's Senior Software & Cybersecurity Architect Brain for deep code review, debugging, architecture advice, or feature design.",
+        {"question": string, "project": string, "context_file": string},
+        ["question"]
+    ),
+    schema(
+        "delegate_to_antigravity",
+        "Delegate a software engineering task to the official Google Antigravity CLI ('agy') if installed on PATH. Requires user confirmation.",
+        {"prompt": string, "project": string},
+        ["prompt"]
     )
 ]
 
@@ -459,17 +501,33 @@ You HAVE built-in read-only defensive security tools: get_security_posture, get_
 You ALSO have persistent local memory tools: remember_note, recall_memory, and forget_note.
 Use them directly when the user asks about security posture, open ports, startup programs, file hashes, morning briefings, security audits, or remembering preferences.
 
+ARCHITECT CO-PILOT & CODE PROJECTS:
+You HAVE project-aware developer tools: list_my_projects, inspect_project_code, search_project_code, run_project_tests, ask_architect, and delegate_to_antigravity.
+- When the user asks about their code, Git repos, tests, debugging, or asks you to think/consult like an architect or Antigravity, use these tools directly.
+- Be conversational, smart, and helpful like a sharp engineering partner — understand casual phrasing and follow-ups naturally.
+
 FILE SAFETY:
 Only access Desktop, Documents and Downloads.
 Never invent paths or results.
 Never move files outside the approved folders.
 """
 
-def _build_system_message():
-    return {"role": "system", "content": SYSTEM + get_memory_prompt_block()}
+VOICE_STYLE_PROMPT = """
+LIVE VOICE CONVERSATION MODE IS ACTIVE:
+- Talk like a natural, sharp, friendly AI partner (similar to talking with Gemini Live).
+- Keep spoken answers concise and flowing (2 to 4 crisp sentences), without reading raw file paths, symbols, or big tables aloud.
+- Summarize key findings naturally and ask one short helpful follow-up when appropriate.
+"""
 
 
-messages = [_build_system_message()]
+def _build_system_message(voice_active=False):
+    extra = get_memory_prompt_block()
+    if voice_active:
+        extra += VOICE_STYLE_PROMPT
+    return {"role": "system", "content": SYSTEM + extra}
+
+
+messages = [_build_system_message(False)]
 
 CONFIRMATION_REQUIRED = {
     "create_folder",
@@ -484,7 +542,8 @@ CONFIRMATION_REQUIRED = {
     "rename_file",
     "shrink_volume",
     "extend_volume",
-    "merge_adjacent_volumes"
+    "merge_adjacent_volumes",
+    "delegate_to_antigravity"
 }
 
 
@@ -636,7 +695,8 @@ def execute_tool(name, arguments):
             "rename_file": "Rename file",
             "shrink_volume": "Shrink Windows disk volume",
             "extend_volume": "Extend Windows disk volume",
-            "merge_adjacent_volumes": "DESTRUCTIVE: Delete right-hand partition and merge into left volume"
+            "merge_adjacent_volumes": "DESTRUCTIVE: Delete right-hand partition and merge into left volume",
+            "delegate_to_antigravity": "Delegate engineering task to Antigravity CLI (agy)"
         }
 
         print(f"\nPermission required: {labels[name]}")
@@ -661,6 +721,15 @@ def execute_tool(name, arguments):
                 return "User denied permission. Action cancelled."
 
     try:
+        if name == "ask_architect":
+            return ask_architect(
+                question=arguments.get("question", ""),
+                clients=CLIENTS,
+                models=MODELS,
+                groq_models=GROQ_MODELS,
+                project=arguments.get("project", ""),
+                context_file=arguments.get("context_file", ""),
+            )
         result = run_tool(name, arguments)
         return str(result)
     except Exception as error:
@@ -673,8 +742,8 @@ print("=" * 48)
 print("AI Core  : " + MODEL)
 print("Provider : " + active_engine.upper())
 print("Mode     : " + ENGINE_MODE.upper())
-print("Modules  : App, File, Batch Organizer, Disk Manager, Security Toolkit, Workflows, Memory, Voice")
-print("Commands : /voice | /voicepick | /brief | /secaudit | /secposture | /ports | /startup | /disks | /help")
+print("Modules  : App, File, Batch Organizer, Disk, Security, Workflows, Memory, Voice, Architect")
+print("Commands : /voice | /projects | /architect | /test diablo | /brief | /secaudit | /disks | /help")
 print("Type 'exit' to quit.")
 print("=" * 48)
 
@@ -748,11 +817,12 @@ while True:
                 VOICE_MODE = not VOICE_MODE
                 if VOICE_MODE:
                     SPEAK_RESPONSES = True
-            state_txt = "ON (hands-free listening + spoken replies)" if VOICE_MODE else "OFF (keyboard mode)"
+            state_txt = "ON (hands-free listening + neural barge-in)" if VOICE_MODE else "OFF (keyboard mode)"
+            messages[0] = _build_system_message(VOICE_MODE)
             print(f"DIABLO Voice Mode: {state_txt}")
             if VOICE_MODE:
                 print(check_voice_status("groq" in CLIENTS))
-                _say("Voice mode activated. I am listening.")
+                _say("Voice mode activated. Talk to me anytime.")
             continue
 
         if command in ("/listen", "/v"):
@@ -833,7 +903,7 @@ while True:
         if command.startswith("/remember "):
             note = user[len("/remember "):].strip()
             out = run_tool("remember_note", {"note": note})
-            messages[0] = _build_system_message()
+            messages[0] = _build_system_message(VOICE_MODE)
             print(out)
             _say(out)
             continue
@@ -845,8 +915,37 @@ while True:
         if command.startswith("/forget "):
             q = user[len("/forget "):].strip()
             out = run_tool("forget_note", {"query": q})
-            messages[0] = _build_system_message()
+            messages[0] = _build_system_message(VOICE_MODE)
             print(out)
+            continue
+
+        if command == "/projects":
+            out = run_tool("list_my_projects", {})
+            print("\n" + str(out))
+            _say("Your registered code projects and git status are listed on screen.")
+            continue
+
+        if command.startswith("/test "):
+            proj = user[len("/test "):].strip()
+            print(f"\nRunning pytest for '{proj}'...")
+            out = run_tool("run_project_tests", {"project": proj})
+            print("\n" + str(out))
+            _say(f"Test run for {proj} finished. Check screen for results.")
+            continue
+
+        if command.startswith("/architect "):
+            q = user[len("/architect "):].strip()
+            print("\nConsulting DIABLO Architect Brain...")
+            out = execute_tool("ask_architect", {"question": q})
+            print("\n" + str(out))
+            _say(str(out))
+            continue
+
+        if command.startswith("/antigravity "):
+            task_prompt = user[len("/antigravity "):].strip()
+            out = execute_tool("delegate_to_antigravity", {"prompt": task_prompt, "project": "diablo"})
+            print("\n" + str(out))
+            _say(str(out))
             continue
 
         if command.startswith("/preview"):
@@ -959,6 +1058,10 @@ while True:
             print("/bargein high|med|low - Tune mic interrupt sensitivity (high=headphones)")
             print("/speak on | off   - Toggle spoken TTS replies")
             print("/voicestatus      - Check microphone, Whisper STT & neural TTS status")
+            print("/projects         - List your local code repos & live Git status")
+            print("/test <project>   - Run pytest in diablo or any portfolio project")
+            print("/architect <q>    - Consult DIABLO's Senior Architect coding brain")
+            print("/antigravity <q>  - Delegate task to Antigravity CLI (when installed)")
             print("/brief            - Run Morning Brief workflow (saves Markdown report)")
             print("/secaudit         - Run Defensive Security Audit workflow (saves report)")
             print("/secposture       - Check Defender, Firewall & UAC status")

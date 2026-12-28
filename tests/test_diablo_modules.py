@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from modules import disk_manager, folder_organizer, memory, security_toolkit, voice
+from modules import architect, disk_manager, folder_organizer, memory, security_toolkit, voice
 
 
 def test_disk_manager_rejects_invalid_and_protected_drives(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -165,3 +165,30 @@ def test_voice_presets_and_speech_cleaner() -> None:
     cleaned = voice._clean_for_speech("==== Header ==== Check https://example.com/a/b/c now!", max_chars=80)
     assert "====" not in cleaned
     assert "a link" in cleaned
+
+
+def test_architect_security_guardrails_and_antigravity_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = tmp_path / "demo_repo"
+    repo.mkdir()
+    (repo / "main.py").write_text("print('hello diablo')\n", encoding="utf-8")
+    (repo / ".env").write_text("SECRET_KEY=topsecret\n", encoding="utf-8")
+
+    monkeypatch.setitem(architect.APPROVED_PROJECTS, "demo", repo)
+
+    # Reading normal source works
+    code = architect.inspect_project_code("demo", "main.py")
+    assert "hello diablo" in code
+
+    # Path traversal is blocked
+    traversal = architect.inspect_project_code("demo", "..\\..\\Windows\\System32\\drivers\\etc\\hosts")
+    assert "Path traversal blocked" in traversal
+
+    # Reading secret .env is blocked
+    env_block = architect.inspect_project_code("demo", ".env")
+    assert "Blocked: reading secret .env" in env_block
+
+    # Missing agy CLI degrades gracefully without crashing
+    monkeypatch.setattr(architect.shutil, "which", lambda _cmd: None)
+    fb = architect.delegate_to_antigravity("build project 06", project="demo")
+    assert "not installed on PATH" in fb
+

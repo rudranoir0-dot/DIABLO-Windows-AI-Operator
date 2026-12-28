@@ -911,6 +911,15 @@ from modules.workflows import (
     run_security_audit_workflow,
 )
 
+# Architect / Dev Co-Pilot & optional Antigravity CLI bridge
+from modules.architect import (
+    list_my_projects,
+    inspect_project_code,
+    search_project_code,
+    run_project_tests,
+    delegate_to_antigravity,
+)
+
 
 def run_morning_brief(save_report: bool = True) -> str:
     return _run_morning_brief(system_report_fn=get_system_report, save_report=save_report)
@@ -940,6 +949,11 @@ def run_tool(tool_name, arguments=None):
         "forget_note": forget_note,
         "run_morning_brief": run_morning_brief,
         "run_security_audit_workflow": run_security_audit_workflow,
+        "list_my_projects": list_my_projects,
+        "inspect_project_code": inspect_project_code,
+        "search_project_code": search_project_code,
+        "run_project_tests": run_project_tests,
+        "delegate_to_antigravity": delegate_to_antigravity,
     }
 
     function = disk_tools.get(tool_name)
