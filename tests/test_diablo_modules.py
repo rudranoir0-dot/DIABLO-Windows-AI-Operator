@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from modules import architect, disk_manager, folder_organizer, memory, security_toolkit, voice
+from modules import architect, disk_manager, folder_organizer, memory, screen_awareness, security_toolkit, voice
 
 
 def test_disk_manager_rejects_invalid_and_protected_drives(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -191,4 +191,28 @@ def test_architect_security_guardrails_and_antigravity_fallback(tmp_path: Path, 
     monkeypatch.setattr(architect, "_find_agy_binary", lambda: None)
     fb = architect.delegate_to_antigravity("build project 06", project="demo")
     assert "not installed on PATH" in fb
+
+
+def test_screen_awareness_guardrails(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(screen_awareness.pyautogui, "size", lambda: (1920, 1080))
+    monkeypatch.setattr(screen_awareness.pyautogui, "position", lambda: (400, 300))
+
+    info = screen_awareness.get_screen_info()
+    assert "1920 x 1080" in info
+    assert "FAILSAFE" in info.upper()
+
+    # Out-of-bounds click rejected before calling PyAutoGUI
+    oob = screen_awareness.click_screen(5000, 100)
+    assert "outside" in oob.lower()
+
+    # Dangerous hotkeys blocked
+    blocked = screen_awareness.press_hotkey("alt+f4")
+    assert "Safety block" in blocked
+    blocked_cad = screen_awareness.press_hotkey("ctrl+alt+delete")
+    assert "Safety block" in blocked_cad
+
+    # Oversized text blocked
+    too_long = screen_awareness.type_on_screen("a" * 501)
+    assert "Safety limit" in too_long
+
 

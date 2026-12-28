@@ -920,6 +920,16 @@ from modules.architect import (
     delegate_to_antigravity,
 )
 
+# Stage 4 screen awareness & guarded desktop UI interaction
+from modules.screen_awareness import (
+    get_screen_info,
+    save_screenshot,
+    click_screen,
+    type_on_screen,
+    press_hotkey,
+    scroll_screen,
+)
+
 
 def run_morning_brief(save_report: bool = True) -> str:
     return _run_morning_brief(system_report_fn=get_system_report, save_report=save_report)
@@ -954,6 +964,12 @@ def run_tool(tool_name, arguments=None):
         "search_project_code": search_project_code,
         "run_project_tests": run_project_tests,
         "delegate_to_antigravity": delegate_to_antigravity,
+        "get_screen_info": get_screen_info,
+        "save_screenshot": save_screenshot,
+        "click_screen": click_screen,
+        "type_on_screen": type_on_screen,
+        "press_hotkey": press_hotkey,
+        "scroll_screen": scroll_screen,
     }
 
     function = disk_tools.get(tool_name)

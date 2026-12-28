@@ -67,7 +67,12 @@ flowchart LR
 - **Non-Destructive:** Leaves existing subfolders and Office temp lock files (`~$*`) untouched and never overwrites files.
 - **1-Click Undo (`/undo`):** Writes a move manifest (`logs/last_organize_manifest.json`) so every moved file can be restored back to its original path anytime.
 
-### 4. Architect / Dev Co-Pilot & Optional Antigravity CLI Bridge (`modules/architect.py`)
+### 4. Stage 4 — Screen Awareness & Guarded UI Interaction (`modules/screen_awareness.py`)
+- **Live Gemini Vision (`/see [question]`):** Captures your desktop in memory (zero temp clutter) and uses `gemini-3.5-flash-lite` to describe open apps, read error messages, or locate UI elements (`find_on_screen`).
+- **Screen Telemetry (`/screen`):** Reports screen resolution, active foreground window title, and mouse cursor coordinates.
+- **Controlled UI Actions (Human-Approved + Failsafe):** `click_screen`, `type_on_screen`, `press_hotkey`, `scroll_screen`, and `save_screenshot` — every action requires explicit `y/n` approval, checks screen bounds, blocks dangerous hotkeys (`alt+f4`, `ctrl+alt+delete`, `win+l`), and keeps PyAutoGUI's top-left corner abort failsafe active.
+
+### 5. Architect / Dev Co-Pilot & Optional Antigravity CLI Bridge (`modules/architect.py`)
 - **Project-Aware Dev Tools (`/projects`, `/test <project>`):** Inspects Git branch/status across your local repos (`diablo`, `Cybersecurity-Portfolio`, `rudranoir0-dot`), reads/searches source code with path-traversal and `.env` protection, and executes project `pytest` suites.
 - **Two-Agent Consultation (`/architect <question>`):** Escalates deep debugging, architecture, or cybersecurity design questions to DIABLO's dedicated Senior Architect persona (prefers Gemini, falls back to Groq).
 - **Official Antigravity CLI Bridge (`/antigravity <task>`):** Auto-detects `agy` on PATH and delegates tasks with user confirmation when installed (degrades gracefully to the built-in Architect Brain otherwise).
@@ -102,6 +107,7 @@ DIABLO-Windows-AI-Operator/
 │   ├── file_manager.py               # Restricted Desktop/Documents/Downloads file ops
 │   ├── folder_organizer.py           # Deterministic batch organizer + undo manifest
 │   ├── memory.py                     # Local persistent user preference memory
+│   ├── screen_awareness.py           # Gemini Vision screen reading & guarded UI controls
 │   ├── security_toolkit.py           # Defender/Firewall/UAC, ports, startup & file hashing
 │   ├── voice.py                      # Neural edge-tts, 1ms winmm barge-in & Groq Whisper STT
 │   └── workflows.py                  # Multi-step Morning Brief & Security Audit workflows
@@ -145,6 +151,7 @@ Copy-Item .env.example .env
 |---|---|---|
 | **Voice** | `/voice` · `/listen` · `/voicepick andrew` | Hands-free voice, single capture & neural voice switcher |
 | **Voice** | `/bargein high\|medium\|low` · `/speak on\|off` | Tune interrupt sensitivity & spoken replies |
+| **Vision & UI** | `/screen` · `/see [question]` · `/screenshot` | Window telemetry, live Gemini Vision & saved PNG captures |
 | **Dev Co-Pilot** | `/projects` · `/test diablo` | Inspect local Git repos & run project `pytest` suites |
 | **Dev Co-Pilot** | `/architect <q>` · `/antigravity <q>` | Consult Senior Architect brain or delegate to `agy` CLI |
 | **Security** | `/secposture` · `/ports` · `/startup` · `/hash <file>` | Defender/Firewall/UAC, open ports/PIDs, startup keys & SHA-256 |
@@ -179,8 +186,8 @@ Copy-Item .env.example .env
 - [x] **Stage 2 — Smart File & Document Intelligence:** Audits, duplicates, 3-layer search, and deterministic batch organizer with undo
 - [x] **Stage 2.5 — Neural Voice Interface & Guarded Disk Manager:** Free `edge-tts` + instant barge-in, Groq Whisper STT, and safety-gated partition management
 - [x] **Stage 3 — Multi-Step Workflows & Persistent Memory:** `/brief` & `/secaudit` automated Markdown reports + local preference memory
+- [x] **Stage 4 — Screen Awareness:** Live Gemini Vision screen reading, UI element locator, and approval-gated click/type/hotkey/scroll controls
 - [x] **Stage 5 — Defensive Cybersecurity Toolkit:** Defender/Firewall/UAC posture, listening ports/PIDs, startup persistence audit & file hashing
-- [ ] **Stage 4 — Screen Awareness:** Controlled desktop UI inspection and interaction
 
 ---
 

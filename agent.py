@@ -14,6 +14,10 @@ from modules.voice import (
 )
 from modules.memory import get_memory_prompt_block
 from modules.architect import ask_architect
+from modules.screen_awareness import (
+    find_element_on_screen,
+    inspect_screen_with_vision,
+)
 
 load_dotenv()
 
@@ -455,6 +459,59 @@ TOOLS = [
         "Delegate a software engineering task to the official Google Antigravity CLI ('agy') if installed on PATH. Requires user confirmation.",
         {"prompt": string, "project": string},
         ["prompt"]
+    ),
+    schema(
+        "get_screen_info",
+        "Read-only report of screen resolution, current mouse coordinates, and active foreground window title.",
+        {},
+        []
+    ),
+    schema(
+        "inspect_screen",
+        "Capture the live Windows screen in memory and use Gemini Vision to describe what is visible, read errors, or answer questions about open windows.",
+        {"question": string},
+        ["question"]
+    ),
+    schema(
+        "find_on_screen",
+        "Use Gemini Vision to locate the approximate (x, y) pixel coordinates of a visible button, icon, or input field on screen. Read-only.",
+        {"target_description": string},
+        ["target_description"]
+    ),
+    schema(
+        "save_screenshot",
+        "Save a PNG screenshot into logs/screenshots/. Requires user confirmation.",
+        {"filename": string},
+        []
+    ),
+    schema(
+        "click_screen",
+        "Click at bounds-checked (x, y) coordinates on screen. Always inspect or find_on_screen first. Requires user confirmation.",
+        {
+            "x": {"type": "integer", "minimum": 0},
+            "y": {"type": "integer", "minimum": 0},
+            "button": {"type": "string", "enum": ["left", "right", "middle"]},
+            "clicks": {"type": "integer", "minimum": 1, "maximum": 2}
+        },
+        ["x", "y"]
+    ),
+    schema(
+        "type_on_screen",
+        "Type text into the currently focused window (max 500 chars). Requires user confirmation.",
+        {"text": string, "press_enter": {"type": "boolean"}},
+        ["text"]
+    ),
+    schema(
+        "press_hotkey",
+        "Press a safe keyboard shortcut like 'ctrl+c', 'alt+tab', or 'win+d'. Dangerous shortcuts are blocked. Requires user confirmation.",
+        {"keys": string},
+        ["keys"]
+    ),
+    schema(
+        "scroll_screen",
+        "Scroll the active window up (+) or down (-) by 1 to 10 steps. Requires user confirmation.",
+        {"clicks": {"type": "integer", "minimum": -10, "maximum": 10}},
+        ["clicks"]
     )
 ]
 
@@ -552,6 +609,11 @@ You HAVE project-aware developer tools: list_my_projects, inspect_project_code, 
 - When the user asks about their code, Git repos, tests, debugging, or asks you to think/consult like an architect or Antigravity, use these tools directly.
 - Be conversational, smart, and helpful like a sharp engineering partner — understand casual phrasing and follow-ups naturally.
 
+SCREEN AWARENESS & CONTROLLED UI INTERACTION:
+You HAVE live screen awareness tools: get_screen_info, inspect_screen, find_on_screen, save_screenshot, click_screen, type_on_screen, press_hotkey, and scroll_screen.
+- When the user asks what is on their screen, asks you to read an error/window, or asks to click/type/scroll on the desktop, use inspect_screen or find_on_screen first.
+- Never guess click coordinates blindly — locate them with find_on_screen first, and remember all click/type/hotkey/scroll actions require user confirmation.
+
 FILE SAFETY:
 Only access Desktop, Documents and Downloads.
 Never invent paths or results.
@@ -589,7 +651,12 @@ CONFIRMATION_REQUIRED = {
     "shrink_volume",
     "extend_volume",
     "merge_adjacent_volumes",
-    "delegate_to_antigravity"
+    "delegate_to_antigravity",
+    "save_screenshot",
+    "click_screen",
+    "type_on_screen",
+    "press_hotkey",
+    "scroll_screen"
 }
 
 
@@ -735,7 +802,12 @@ def execute_tool(name, arguments):
             "shrink_volume": "Shrink Windows disk volume",
             "extend_volume": "Extend Windows disk volume",
             "merge_adjacent_volumes": "DESTRUCTIVE: Delete right-hand partition and merge into left volume",
-            "delegate_to_antigravity": "Delegate engineering task to Antigravity CLI (agy)"
+            "delegate_to_antigravity": "Delegate engineering task to Antigravity CLI (agy)",
+            "save_screenshot": "Save desktop screenshot to logs/screenshots",
+            "click_screen": "Click desktop screen coordinates",
+            "type_on_screen": "Type text into active desktop window",
+            "press_hotkey": "Press keyboard shortcut on desktop",
+            "scroll_screen": "Scroll active desktop window"
         }
 
         print(f"\nPermission required: {labels[name]}")
@@ -769,6 +841,18 @@ def execute_tool(name, arguments):
                 project=arguments.get("project", ""),
                 context_file=arguments.get("context_file", ""),
             )
+        if name == "inspect_screen":
+            return inspect_screen_with_vision(
+                question=arguments.get("question", ""),
+                clients=CLIENTS,
+                gemini_models=GEMINI_MODELS,
+            )
+        if name == "find_on_screen":
+            return find_element_on_screen(
+                target_description=arguments.get("target_description", ""),
+                clients=CLIENTS,
+                gemini_models=GEMINI_MODELS,
+            )
         result = run_tool(name, arguments)
         return str(result)
     except Exception as error:
@@ -781,8 +865,8 @@ print("=" * 48)
 print("AI Core  : " + MODEL)
 print("Provider : " + active_engine.upper())
 print("Mode     : " + ENGINE_MODE.upper())
-print("Modules  : App, File, Batch Organizer, Disk, Security, Workflows, Memory, Voice, Architect")
-print("Commands : /voice | /projects | /architect | /test diablo | /brief | /secaudit | /disks | /help")
+print("Modules  : App, File, Organizer, Disk, Security, Workflows, Memory, Voice, Architect, Vision")
+print("Commands : /voice | /see | /screen | /projects | /architect | /brief | /secaudit | /help")
 print("Type 'exit' to quit.")
 print("=" * 48)
 
@@ -987,6 +1071,27 @@ while True:
             _say(str(out))
             continue
 
+        if command == "/screen":
+            out = run_tool("get_screen_info", {})
+            print("\n" + str(out))
+            _say(str(out))
+            continue
+
+        if command == "/see" or command.startswith("/see "):
+            q = user[4:].strip() if len(user) > 4 else ""
+            print("\nInspecting live screen with Gemini Vision...")
+            out = execute_tool("inspect_screen", {"question": q})
+            print("\n" + str(out))
+            _say(str(out))
+            continue
+
+        if command == "/screenshot" or command.startswith("/screenshot "):
+            fname = user[11:].strip() if len(user) > 11 else ""
+            out = execute_tool("save_screenshot", {"filename": fname})
+            print("\n" + str(out))
+            _say(str(out))
+            continue
+
         if command.startswith("/preview"):
             parts = command.split()
             loc = parts[1] if len(parts) > 1 else "desktop"
@@ -1103,6 +1208,9 @@ while True:
             print("/bargein high|med|low - Tune mic interrupt sensitivity (high=headphones)")
             print("/speak on | off   - Toggle spoken TTS replies")
             print("/voicestatus      - Check microphone, Whisper STT & neural TTS status")
+            print("/screen           - Show screen resolution, mouse coords & active window")
+            print("/see [question]   - Inspect your live screen with Gemini Vision")
+            print("/screenshot [name]- Save a PNG screenshot to logs/screenshots")
             print("/projects         - List your local code repos & live Git status")
             print("/test <project>   - Run pytest in diablo or any portfolio project")
             print("/architect <q>    - Consult DIABLO's Senior Architect coding brain")
