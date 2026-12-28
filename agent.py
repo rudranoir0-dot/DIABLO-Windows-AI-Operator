@@ -5,7 +5,12 @@ import time
 from dotenv import load_dotenv
 from openai import OpenAI
 from tools import run_tool
-from modules.voice import check_voice_status, listen_and_transcribe, speak_text
+from modules.voice import (
+    check_voice_status,
+    listen_and_transcribe,
+    set_barge_in_sensitivity,
+    speak_text,
+)
 
 load_dotenv()
 
@@ -610,16 +615,33 @@ print("=" * 48)
 
 VOICE_MODE = False
 SPEAK_RESPONSES = False
+PENDING_VOICE_INPUT = None
 
 
 def _say(text):
-    if SPEAK_RESPONSES:
-        speak_text(text)
+    global PENDING_VOICE_INPUT
+    if not SPEAK_RESPONSES:
+        return
+    interrupted_text = speak_text(
+        text,
+        groq_client=CLIENTS.get("groq"),
+        allow_barge_in=VOICE_MODE,
+    )
+    if interrupted_text:
+        PENDING_VOICE_INPUT = interrupted_text
 
 
 while True:
     try:
-        if VOICE_MODE:
+        if PENDING_VOICE_INPUT:
+            user = PENDING_VOICE_INPUT
+            PENDING_VOICE_INPUT = None
+            print(f"\nYou (interrupted) > {user}")
+            if user.lower().strip(".!? ") in ("stop voice", "voice off", "text mode", "keyboard mode"):
+                VOICE_MODE = False
+                print("Switched back to keyboard mode.")
+                continue
+        elif VOICE_MODE:
             heard = listen_and_transcribe(CLIENTS.get("groq"))
             if not heard:
                 choice = input("[VOICE] Press Enter to listen again, type a command, or 'text' for keyboard mode > ").strip()
@@ -636,7 +658,7 @@ while True:
                 if user.lower().strip(".!? ") in ("stop voice", "voice off", "text mode", "keyboard mode"):
                     VOICE_MODE = False
                     print("Switched back to keyboard mode.")
-                    _say("Voice mode turned off.")
+                    speak_text("Voice mode turned off.")
                     continue
         else:
             user = input("\nYou > ").strip()
@@ -689,6 +711,12 @@ while True:
 
         if command == "/voicestatus":
             print(check_voice_status("groq" in CLIENTS))
+            continue
+
+        if command.startswith("/bargein"):
+            parts = command.split()
+            lvl = parts[1] if len(parts) > 1 else ""
+            print(set_barge_in_sensitivity(lvl))
             continue
 
         if command.startswith("/preview"):
@@ -795,8 +823,9 @@ while True:
             continue
 
         if command == "/help":
-            print("/voice            - Toggle continuous Voice Mode (speak & listen)")
+            print("/voice            - Toggle continuous Voice Mode (speak & interrupt anytime)")
             print("/listen  (or /v)  - Speak a single voice command")
+            print("/bargein high|med|low - Tune mic interrupt sensitivity (high=headphones)")
             print("/speak on | off   - Toggle spoken Windows TTS replies")
             print("/voicestatus      - Check microphone and Whisper STT status")
             print("/disks            - Show physical disks, partitions & free space")
@@ -861,6 +890,8 @@ while True:
             try:
                 monitor_result = run_tool(monitor_tool, {})
                 print(str(monitor_result))
+                if VOICE_MODE:
+                    _say(f"Here is your {monitor_tool.replace('get_', '').replace('_', ' ')}. {str(monitor_result)[:260]}")
             except Exception as monitor_error:
                 print(
                     "SYSTEM MONITOR ERROR:",
