@@ -1,14 +1,19 @@
-"""Voice Interface for DIABLO: Interruptible Gemini-Live-style Barge-In + Groq Whisper STT + Windows TTS."""
+"""Voice Interface for DIABLO: Neural edge-tts + 1ms winmm Barge-In + Groq Whisper STT + SAPI fallback."""
 
 from __future__ import annotations
 
+import asyncio
 import collections
+import ctypes
 import io
 import os
 import re
 import subprocess
+import tempfile
 import time
+import uuid
 import wave
+from pathlib import Path
 from typing import Any
 
 try:
@@ -19,16 +24,25 @@ except ImportError:
 SAMPLE_RATE = 16000
 CHANNELS = 1
 CHUNK_SECONDS = 0.1
-SILENCE_THRESHOLD = 0.015  # Normal quiet-room listening threshold
+SILENCE_THRESHOLD = 0.015
 
-# Barge-in presets: (minimum absolute RMS, multiplier over speaker echo floor)
 BARGE_IN_PRESETS = {
-    "high": (0.028, 1.55),    # Best for headphones / earbuds (instant feather-touch interrupt)
-    "medium": (0.045, 1.85),  # Balanced default for headphones or moderate speakers
-    "low": (0.075, 2.30),     # Best for loud laptop speakers
+    "high": (0.028, 1.55),    # Best for headphones / earbuds
+    "medium": (0.045, 1.85),  # Balanced default
+    "low": (0.075, 2.30),     # Loud laptop speakers
+}
+
+NEURAL_VOICES = {
+    "andrew": "en-US-AndrewNeural",  # Warm, calm, natural male (JARVIS vibe)
+    "guy": "en-US-GuyNeural",        # Crisp, articulate male
+    "aria": "en-US-AriaNeural",      # Natural expressive female
+    "sonia": "en-GB-SoniaNeural",    # Refined British female
+    "ryan": "en-GB-RyanNeural",      # Refined British male
+    "sapi": "sapi",                  # Force offline Windows SAPI
 }
 
 CURRENT_SENSITIVITY = "medium"
+CURRENT_VOICE_KEY = "andrew"
 
 
 def set_barge_in_sensitivity(level: str) -> str:
@@ -40,8 +54,18 @@ def set_barge_in_sensitivity(level: str) -> str:
     return f"Voice barge-in sensitivity set to: {CURRENT_SENSITIVITY.upper()}"
 
 
+def set_voice_profile(voice_key: str) -> str:
+    global CURRENT_VOICE_KEY
+    key = (voice_key or "").strip().lower()
+    if key not in NEURAL_VOICES:
+        opts = ", ".join(NEURAL_VOICES.keys())
+        return f"Unknown voice '{voice_key}'. Available: {opts}"
+    CURRENT_VOICE_KEY = key
+    return f"DIABLO voice set to: {key} ({NEURAL_VOICES[key]})"
+
+
 def check_voice_status(has_groq: bool) -> str:
-    """Check whether microphone capture, barge-in, and Groq Whisper STT are ready."""
+    """Check microphone, sounddevice, Groq Whisper STT, and neural edge-tts readiness."""
     lines = ["DIABLO VOICE STATUS"]
     try:
         import sounddevice as sd
@@ -55,18 +79,26 @@ def check_voice_status(has_groq: bool) -> str:
         elif input_devs:
             lines.append(f"Detected mic  : {input_devs[0]['name']}")
         else:
-            lines.append("Default mic   : NONE DETECTED (plug in or enable a microphone)")
+            lines.append("Default mic   : NONE DETECTED")
     except ImportError:
-        lines.append("Audio backend : MISSING (run: pip install sounddevice numpy)")
+        lines.append("Audio backend : MISSING (pip install sounddevice numpy)")
     except Exception as exc:
-        lines.append(f"Audio backend : Error querying devices ({exc})")
+        lines.append(f"Audio backend : Error ({exc})")
 
     lines.append(
         "STT Engine    : Groq whisper-large-v3-turbo (READY)"
         if has_groq
         else "STT Engine    : UNAVAILABLE (GROQ_API_KEY required in .env)"
     )
-    lines.append(f"TTS + BargeIn : Windows Native TTS with live mic interrupt ({CURRENT_SENSITIVITY.upper()} sensitivity)")
+
+    try:
+        import edge_tts  # noqa: F401
+
+        tts_mode = f"Neural edge-tts ({NEURAL_VOICES[CURRENT_VOICE_KEY]}) + SAPI fallback"
+    except ImportError:
+        tts_mode = "Offline Windows SAPI (install edge-tts for neural voice)"
+
+    lines.append(f"TTS + BargeIn : {tts_mode} [{CURRENT_SENSITIVITY.upper()} sensitivity]")
     return "\n".join(lines)
 
 
@@ -106,20 +138,17 @@ def _record_audio_wav(
     max_seconds: float = 12.0,
     silence_timeout: float = 1.4,
     start_timeout: float = 6.0,
-    initial_frames: list[Any] | None = None,
 ) -> bytes | None:
-    """Record from default microphone with auto-stop on silence and return WAV bytes."""
     import numpy as np
     import sounddevice as sd
 
     chunk_frames = int(SAMPLE_RATE * CHUNK_SECONDS)
-    frames: list[Any] = list(initial_frames) if initial_frames else []
-    speech_started = bool(initial_frames)
+    frames: list[Any] = []
+    speech_started = False
     elapsed = 0.0
     silence_elapsed = 0.0
 
-    if not initial_frames:
-        print("\n[MIC] Listening... speak now (auto-stops when you pause, Ctrl+C to cancel).")
+    print("\n[MIC] Listening... speak now (auto-stops when you pause, Ctrl+C to cancel).")
 
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="float32") as stream:
         while elapsed < max_seconds:
@@ -173,8 +202,7 @@ def listen_and_transcribe(groq_client: Any) -> str | None:
     return _transcribe_wav(groq_client, wav_bytes)
 
 
-def _clean_for_speech(text: str, max_chars: int = 380) -> str:
-    """Clean terminal decorations and shorten long tables so spoken replies sound natural."""
+def _clean_for_speech(text: str, max_chars: int = 400) -> str:
     cleaned = re.sub(r"[=*_`#|~]{2,}", " ", text)
     cleaned = re.sub(r"https?://\S+", "a link", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
@@ -184,32 +212,98 @@ def _clean_for_speech(text: str, max_chars: int = 380) -> str:
     return cleaned
 
 
-def _start_tts_process(spoken_text: str) -> subprocess.Popen:
+class _AudioPlayer:
+    """Unified playback handle supporting instant-stop Windows MCI (MP3) or SAPI fallback."""
+
+    def __init__(self, mode: str, handle: Any, temp_file: Path | None = None) -> None:
+        self.mode = mode  # "mci" or "sapi"
+        self.handle = handle
+        self.temp_file = temp_file
+
+    def is_playing(self) -> bool:
+        if self.mode == "mci":
+            buf = ctypes.create_unicode_buffer(64)
+            ctypes.windll.winmm.mciSendStringW(f"status {self.handle} mode", buf, 64, 0)
+            return buf.value.strip().lower() == "playing"
+        return self.handle is not None and self.handle.poll() is None
+
+    def stop(self) -> None:
+        if self.mode == "mci":
+            try:
+                ctypes.windll.winmm.mciSendStringW(f"stop {self.handle}", None, 0, 0)
+                ctypes.windll.winmm.mciSendStringW(f"close {self.handle}", None, 0, 0)
+            except Exception:
+                pass
+        elif self.handle is not None and self.handle.poll() is None:
+            try:
+                self.handle.terminate()
+                self.handle.wait(timeout=1.5)
+            except Exception:
+                try:
+                    self.handle.kill()
+                except Exception:
+                    pass
+        if self.temp_file is not None:
+            try:
+                self.temp_file.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def _synthesize_edge_tts(spoken_text: str, voice_name: str) -> Path | None:
+    try:
+        import edge_tts
+    except ImportError:
+        return None
+
+    out_path = Path(tempfile.gettempdir()) / f"diablo_tts_{uuid.uuid4().hex[:8]}.mp3"
+
+    async def _run() -> None:
+        comm = edge_tts.Communicate(spoken_text, voice=voice_name, rate="+6%")
+        await comm.save(str(out_path))
+
+    try:
+        asyncio.run(_run())
+        if out_path.is_file() and out_path.stat().st_size > 200:
+            return out_path
+    except Exception:
+        out_path.unlink(missing_ok=True)
+    return None
+
+
+def _start_audio_playback(spoken_text: str) -> _AudioPlayer | None:
+    voice_name = NEURAL_VOICES.get(CURRENT_VOICE_KEY, "en-US-AndrewNeural")
+    if voice_name != "sapi":
+        mp3_path = _synthesize_edge_tts(spoken_text, voice_name)
+        if mp3_path is not None:
+            alias = f"diablo_{uuid.uuid4().hex[:6]}"
+            err = ctypes.windll.winmm.mciSendStringW(
+                f'open "{mp3_path}" type mpegvideo alias {alias}', None, 0, 0
+            )
+            if err == 0:
+                play_err = ctypes.windll.winmm.mciSendStringW(f"play {alias}", None, 0, 0)
+                if play_err == 0:
+                    return _AudioPlayer("mci", alias, temp_file=mp3_path)
+                ctypes.windll.winmm.mciSendStringW(f"close {alias}", None, 0, 0)
+            mp3_path.unlink(missing_ok=True)
+
+    # Automatic offline fallback to Windows SAPI
     ps_cmd = (
         "Add-Type -AssemblyName System.Speech; "
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
         "$s.Rate = 1; "
         "$s.Speak($env:DIABLO_SPEECH_TEXT)"
     )
-    return subprocess.Popen(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
-        env={**os.environ, "DIABLO_SPEECH_TEXT": spoken_text},
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-
-
-def _stop_process(proc: subprocess.Popen | None) -> None:
-    if proc is None or proc.poll() is not None:
-        return
     try:
-        proc.terminate()
-        proc.wait(timeout=1.5)
+        proc = subprocess.Popen(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
+            env={**os.environ, "DIABLO_SPEECH_TEXT": spoken_text},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return _AudioPlayer("sapi", proc)
     except Exception:
-        try:
-            proc.kill()
-        except Exception:
-            pass
+        return None
 
 
 def _key_interrupt_pressed() -> bool:
@@ -228,43 +322,43 @@ def speak_text(
     groq_client: Any = None,
     allow_barge_in: bool = False,
 ) -> str | None:
-    """Speak response aloud. When allow_barge_in=True, speaking or pressing Space/Enter
-    immediately stops DIABLO mid-sentence and returns your transcribed interruption!
-    """
+    """Speak response with neural edge-tts (or SAPI fallback) and instant Gemini-style barge-in."""
     spoken = _clean_for_speech(text)
     if not spoken:
         return None
 
-    try:
-        proc = _start_tts_process(spoken)
-    except Exception:
+    player = _start_audio_playback(spoken)
+    if player is None:
         return None
 
     if not allow_barge_in or groq_client is None:
         try:
-            while proc.poll() is None:
+            while player.is_playing():
                 if _key_interrupt_pressed():
-                    _stop_process(proc)
+                    player.stop()
                     print("[VOICE] Speech stopped.")
                     break
                 time.sleep(0.08)
         except KeyboardInterrupt:
-            _stop_process(proc)
+            pass
+        finally:
+            player.stop()
         return None
 
-    # Live Gemini-style Barge-In monitoring while TTS plays
     try:
         import numpy as np
         import sounddevice as sd
     except ImportError:
-        proc.wait()
+        while player.is_playing():
+            time.sleep(0.1)
+        player.stop()
         return None
 
     min_rms, echo_mult = BARGE_IN_PRESETS.get(CURRENT_SENSITIVITY, BARGE_IN_PRESETS["medium"])
     chunk_frames = int(SAMPLE_RATE * CHUNK_SECONDS)
-    pre_buffer: collections.deque[Any] = collections.deque(maxlen=6)  # 0.6s rolling buffer
+    pre_buffer: collections.deque[Any] = collections.deque(maxlen=6)
     echo_samples: list[float] = []
-    calibration_chunks = 5  # First 0.5s measures speaker bleed into mic
+    calibration_chunks = 5
     loud_streak = 0
     interrupted = False
     key_interrupted = False
@@ -274,10 +368,10 @@ def speak_text(
     try:
         with sd.InputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="float32") as stream:
             chunk_idx = 0
-            while proc.poll() is None:
+            while player.is_playing():
                 if _key_interrupt_pressed():
                     key_interrupted = True
-                    _stop_process(proc)
+                    player.stop()
                     break
 
                 data, _overflowed = stream.read(chunk_frames)
@@ -294,14 +388,13 @@ def speak_text(
 
                 if rms >= trigger_rms:
                     loud_streak += 1
-                    if loud_streak >= 3:  # 0.3s of real speech interrupts cleanly
+                    if loud_streak >= 3:
                         interrupted = True
-                        _stop_process(proc)
+                        player.stop()
                         break
                 else:
                     loud_streak = 0
 
-            # Seamlessly continue recording in the SAME open audio stream if voice-interrupted!
             if interrupted:
                 print("\n[MIC] Interrupted — listening to you...")
                 frames = list(pre_buffer)
@@ -322,11 +415,11 @@ def speak_text(
                 return _transcribe_wav(groq_client, wav_bytes)
 
     except KeyboardInterrupt:
-        _stop_process(proc)
         return None
     except Exception:
-        _stop_process(proc)
         return None
+    finally:
+        player.stop()
 
     if key_interrupted:
         print("\n[MIC] Interrupted — listening to you...")

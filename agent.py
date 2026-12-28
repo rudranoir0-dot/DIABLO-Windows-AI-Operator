@@ -9,8 +9,10 @@ from modules.voice import (
     check_voice_status,
     listen_and_transcribe,
     set_barge_in_sensitivity,
+    set_voice_profile,
     speak_text,
 )
+from modules.memory import get_memory_prompt_block
 
 load_dotenv()
 
@@ -311,6 +313,60 @@ TOOLS = [
         "Undo the most recent organize_folder_batch operation and restore every moved file back to its original folder.",
         {},
         []
+    ),
+    schema(
+        "get_security_posture",
+        "Read-only Windows defensive security posture check: Microsoft Defender status, Windows Firewall profiles, and UAC status.",
+        {},
+        []
+    ),
+    schema(
+        "get_listening_ports",
+        "Read-only audit of active listening TCP/UDP ports mapped to PID, process name, and whether they are network-exposed.",
+        {"limit": {"type": "integer", "minimum": 1, "maximum": 80}},
+        []
+    ),
+    schema(
+        "get_startup_audit",
+        "Read-only audit of Windows startup persistence entries across HKCU/HKLM Run keys and Startup folders.",
+        {},
+        []
+    ),
+    schema(
+        "hash_local_file",
+        "Compute MD5, SHA-1, and SHA-256 hashes of a local file and provide a direct VirusTotal lookup link.",
+        {"path": string},
+        ["path"]
+    ),
+    schema(
+        "remember_note",
+        "Save a user preference or operator note to persistent local memory across restarts.",
+        {"note": string},
+        ["note"]
+    ),
+    schema(
+        "recall_memory",
+        "List all saved user preferences and persistent memory notes.",
+        {},
+        []
+    ),
+    schema(
+        "forget_note",
+        "Delete saved memory notes matching a keyword or 1-based index.",
+        {"query": string},
+        ["query"]
+    ),
+    schema(
+        "run_morning_brief",
+        "Run the multi-step Morning Brief workflow (System Health + Disk Layout + Security Posture + Top Listening Ports) and save a Markdown brief.",
+        {"save_report": {"type": "boolean"}},
+        []
+    ),
+    schema(
+        "run_security_audit_workflow",
+        "Run the multi-step Defensive Security Audit workflow (Security Posture + Listening Ports + Startup Persistence) and save a Markdown report.",
+        {"save_report": {"type": "boolean"}},
+        []
     )
 ]
 
@@ -398,13 +454,22 @@ You HAVE built-in Windows disk and partition tools: get_disk_layout, plan_volume
 - Never claim you cannot inspect or manage disk partitions — use the disk tools instead.
 - Never set allow_non_empty=true unless the user explicitly says they already backed up or want to wipe the data on the removed drive.
 
+DEFENSIVE CYBERSECURITY TOOLKIT & WORKFLOWS:
+You HAVE built-in read-only defensive security tools: get_security_posture, get_listening_ports, get_startup_audit, hash_local_file, run_morning_brief, and run_security_audit_workflow.
+You ALSO have persistent local memory tools: remember_note, recall_memory, and forget_note.
+Use them directly when the user asks about security posture, open ports, startup programs, file hashes, morning briefings, security audits, or remembering preferences.
+
 FILE SAFETY:
 Only access Desktop, Documents and Downloads.
 Never invent paths or results.
 Never move files outside the approved folders.
 """
 
-messages = [{"role": "system", "content": SYSTEM}]
+def _build_system_message():
+    return {"role": "system", "content": SYSTEM + get_memory_prompt_block()}
+
+
+messages = [_build_system_message()]
 
 CONFIRMATION_REQUIRED = {
     "create_folder",
@@ -608,8 +673,8 @@ print("=" * 48)
 print("AI Core  : " + MODEL)
 print("Provider : " + active_engine.upper())
 print("Mode     : " + ENGINE_MODE.upper())
-print("Modules  : App Manager, File Manager, Batch Organizer, Disk Manager, Voice")
-print("Commands : /voice | /listen | /speak on|off | /disks | /preview desktop | /organize desktop | /undo")
+print("Modules  : App, File, Batch Organizer, Disk Manager, Security Toolkit, Workflows, Memory, Voice")
+print("Commands : /voice | /voicepick | /brief | /secaudit | /secposture | /ports | /startup | /disks | /help")
 print("Type 'exit' to quit.")
 print("=" * 48)
 
@@ -719,6 +784,71 @@ while True:
             print(set_barge_in_sensitivity(lvl))
             continue
 
+        if command.startswith("/voicepick"):
+            parts = command.split()
+            vk = parts[1] if len(parts) > 1 else ""
+            msg = set_voice_profile(vk)
+            print(msg)
+            _say(msg)
+            continue
+
+        if command == "/secposture":
+            out = run_tool("get_security_posture", {})
+            print("\n" + str(out))
+            _say("Security posture report is ready on screen.")
+            continue
+
+        if command == "/ports":
+            out = run_tool("get_listening_ports", {"limit": 25})
+            print("\n" + str(out))
+            _say("Listening ports audit complete.")
+            continue
+
+        if command == "/startup":
+            out = run_tool("get_startup_audit", {})
+            print("\n" + str(out))
+            _say("Startup persistence audit complete.")
+            continue
+
+        if command.startswith("/hash "):
+            target_path = user[len("/hash "):].strip()
+            out = run_tool("hash_local_file", {"path": target_path})
+            print("\n" + str(out))
+            continue
+
+        if command == "/brief":
+            print("\nRunning DIABLO Morning Brief workflow...")
+            out = run_tool("run_morning_brief", {"save_report": True})
+            print("\n" + str(out))
+            _say("Morning brief complete and saved to your logs folder.")
+            continue
+
+        if command == "/secaudit":
+            print("\nRunning DIABLO Defensive Security Audit workflow...")
+            out = run_tool("run_security_audit_workflow", {"save_report": True})
+            print("\n" + str(out))
+            _say("Defensive security audit complete and saved to your logs folder.")
+            continue
+
+        if command.startswith("/remember "):
+            note = user[len("/remember "):].strip()
+            out = run_tool("remember_note", {"note": note})
+            messages[0] = _build_system_message()
+            print(out)
+            _say(out)
+            continue
+
+        if command == "/memory":
+            print("\n" + str(run_tool("recall_memory", {})))
+            continue
+
+        if command.startswith("/forget "):
+            q = user[len("/forget "):].strip()
+            out = run_tool("forget_note", {"query": q})
+            messages[0] = _build_system_message()
+            print(out)
+            continue
+
         if command.startswith("/preview"):
             parts = command.split()
             loc = parts[1] if len(parts) > 1 else "desktop"
@@ -825,9 +955,18 @@ while True:
         if command == "/help":
             print("/voice            - Toggle continuous Voice Mode (speak & interrupt anytime)")
             print("/listen  (or /v)  - Speak a single voice command")
+            print("/voicepick <name> - Switch neural voice (andrew, guy, aria, sonia, ryan, sapi)")
             print("/bargein high|med|low - Tune mic interrupt sensitivity (high=headphones)")
-            print("/speak on | off   - Toggle spoken Windows TTS replies")
-            print("/voicestatus      - Check microphone and Whisper STT status")
+            print("/speak on | off   - Toggle spoken TTS replies")
+            print("/voicestatus      - Check microphone, Whisper STT & neural TTS status")
+            print("/brief            - Run Morning Brief workflow (saves Markdown report)")
+            print("/secaudit         - Run Defensive Security Audit workflow (saves report)")
+            print("/secposture       - Check Defender, Firewall & UAC status")
+            print("/ports            - Audit active listening TCP/UDP ports & PIDs")
+            print("/startup          - Audit Windows startup persistence keys & folders")
+            print("/hash <filepath>  - Compute MD5/SHA-1/SHA-256 + VirusTotal lookup link")
+            print("/remember <note>  - Save a preference to persistent memory")
+            print("/memory           - Show saved memory notes (/forget <id|word>)")
             print("/disks            - Show physical disks, partitions & free space")
             print("/preview desktop  - Dry-run preview of batch folder organization")
             print("/organize desktop - Organize loose files in 1 batch (undoable)")

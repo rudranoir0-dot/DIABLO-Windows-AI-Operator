@@ -1,0 +1,167 @@
+"""Offline unit tests for DIABLO's safety-critical modules."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from modules import disk_manager, folder_organizer, memory, security_toolkit, voice
+
+
+def test_disk_manager_rejects_invalid_and_protected_drives(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_topology = [
+        {
+            "Number": 0,
+            "FriendlyName": "FakeOS",
+            "PartitionStyle": "GPT",
+            "Size": 100 * 1024**3,
+            "AllocatedSize": 100 * 1024**3,
+            "LargestFree": 0,
+            "Partitions": [
+                {
+                    "PartitionNumber": 1,
+                    "DriveLetter": "C",
+                    "Offset": 0,
+                    "Size": 100 * 1024**3,
+                    "Type": "Basic",
+                    "IsBoot": True,
+                    "IsSystem": True,
+                    "FileSystem": "NTFS",
+                    "FileSystemLabel": "OS",
+                    "SizeRemaining": 20 * 1024**3,
+                }
+            ],
+        },
+        {
+            "Number": 1,
+            "FriendlyName": "FakeData",
+            "PartitionStyle": "GPT",
+            "Size": 600 * 1024**3,
+            "AllocatedSize": 600 * 1024**3,
+            "LargestFree": 0,
+            "Partitions": [
+                {
+                    "PartitionNumber": 1,
+                    "DriveLetter": "D",
+                    "Offset": 0,
+                    "Size": 200 * 1024**3,
+                    "Type": "Basic",
+                    "IsBoot": False,
+                    "IsSystem": False,
+                    "FileSystem": "NTFS",
+                    "FileSystemLabel": "Data1",
+                    "SizeRemaining": 150 * 1024**3,
+                },
+                {
+                    "PartitionNumber": 2,
+                    "DriveLetter": "E",
+                    "Offset": 200 * 1024**3,
+                    "Size": 200 * 1024**3,
+                    "Type": "Basic",
+                    "IsBoot": False,
+                    "IsSystem": False,
+                    "FileSystem": "NTFS",
+                    "FileSystemLabel": "Data2",
+                    "SizeRemaining": 200 * 1024**3,
+                },
+                {
+                    "PartitionNumber": 3,
+                    "DriveLetter": "F",
+                    "Offset": 400 * 1024**3,
+                    "Size": 200 * 1024**3,
+                    "Type": "Basic",
+                    "IsBoot": False,
+                    "IsSystem": False,
+                    "FileSystem": "NTFS",
+                    "FileSystemLabel": "Data3",
+                    "SizeRemaining": 200 * 1024**3,
+                },
+            ],
+        },
+    ]
+    monkeypatch.setattr(disk_manager, "_query_disk_topology", lambda: fake_topology)
+    monkeypatch.setattr(disk_manager, "_inspect_drive_contents", lambda _d: {"accessible": True, "item_count": 0, "sample_items": []})
+
+    # Never allow deleting C:
+    os_block = disk_manager.plan_volume_merge("D", "C")
+    assert "cannot be deleted or merged" in os_block.lower()
+
+    # Non-adjacent D and F must be blocked because E sits between them
+    non_adj = disk_manager.plan_volume_merge("D", "F")
+    assert "not immediately to the right" in non_adj.lower()
+
+    # Adjacent D and E succeeds preflight
+    ok_plan = disk_manager.plan_volume_merge("D", "E")
+    assert "MERGE PREFLIGHT PLAN: D: + E:" in ok_plan
+    assert "Verified" in ok_plan
+
+
+def test_batch_folder_organizer_and_undo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_desktop = tmp_path / "Desktop"
+    fake_desktop.mkdir()
+    (fake_desktop / "report.pdf").write_text("pdf", encoding="utf-8")
+    (fake_desktop / "budget.xlsx").write_text("xlsx", encoding="utf-8")
+    (fake_desktop / "photo.png").write_text("png", encoding="utf-8")
+    (fake_desktop / "~$temp.docx").write_text("lock", encoding="utf-8")
+    sub = fake_desktop / "ExistingFolder"
+    sub.mkdir()
+    (sub / "stay.txt").write_text("keep", encoding="utf-8")
+
+    monkeypatch.setitem(folder_organizer.APPROVED_LOCATIONS, "desktop", fake_desktop)
+    monkeypatch.setattr(folder_organizer, "MANIFEST_PATH", tmp_path / "manifest.json")
+
+    preview = folder_organizer.preview_folder_organization("desktop")
+    assert "Loose top-level files to organize: 3" in preview
+
+    result = folder_organizer.organize_folder_batch("desktop")
+    assert "Moved: 3 file(s)" in result
+    assert (fake_desktop / "Documents" / "report.pdf").is_file()
+    assert (fake_desktop / "Spreadsheets" / "budget.xlsx").is_file()
+    assert (fake_desktop / "Images" / "photo.png").is_file()
+    # Temp lock file and existing subfolder must remain untouched
+    assert (fake_desktop / "~$temp.docx").is_file()
+    assert (sub / "stay.txt").is_file()
+
+    undo_res = folder_organizer.undo_last_organization()
+    assert "restored 3 file(s)" in undo_res
+    assert (fake_desktop / "report.pdf").is_file()
+    assert (fake_desktop / "budget.xlsx").is_file()
+    assert (fake_desktop / "photo.png").is_file()
+    assert not (fake_desktop / "Documents").exists()
+
+
+def test_security_toolkit_hash_local_file(tmp_path: Path) -> None:
+    sample = tmp_path / "artifact.bin"
+    payload = b"diablo-defensive-test-payload"
+    sample.write_bytes(payload)
+    expected_sha256 = hashlib.sha256(payload).hexdigest()
+
+    report = security_toolkit.hash_local_file(str(sample))
+    assert expected_sha256 in report
+    assert "virustotal.com/gui/file/" in report
+
+    missing = security_toolkit.hash_local_file(str(tmp_path / "missing.bin"))
+    assert "File not found" in missing
+
+
+def test_persistent_memory_crud(tmp_path: Path) -> None:
+    mem_file = tmp_path / "memory.json"
+    assert "Remembered:" in memory.remember_note("Use D drive for new projects", memory_path=mem_file)
+    assert "Already remembered:" in memory.remember_note("Use D drive for new projects", memory_path=mem_file)
+    assert "Use D drive for new projects" in memory.recall_memory(memory_path=mem_file)
+    assert "REMEMBERED USER PREFERENCES" in memory.get_memory_prompt_block(memory_path=mem_file)
+    assert "Forgot:" in memory.forget_note("1", memory_path=mem_file)
+    assert "No saved memory notes" in memory.recall_memory(memory_path=mem_file)
+
+
+def test_voice_presets_and_speech_cleaner() -> None:
+    assert "HIGH" in voice.set_barge_in_sensitivity("high")
+    assert "Use:" in voice.set_barge_in_sensitivity("invalid")
+    assert "andrew" in voice.set_voice_profile("andrew")
+    assert "Unknown voice" in voice.set_voice_profile("nonexistent")
+
+    cleaned = voice._clean_for_speech("==== Header ==== Check https://example.com/a/b/c now!", max_chars=80)
+    assert "====" not in cleaned
+    assert "a link" in cleaned

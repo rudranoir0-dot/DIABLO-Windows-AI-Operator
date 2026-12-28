@@ -892,6 +892,30 @@ from modules.folder_organizer import (
     undo_last_organization,
 )
 
+# Stage 5 defensive cybersecurity toolkit
+from modules.security_toolkit import (
+    get_security_posture,
+    get_listening_ports,
+    get_startup_audit,
+    hash_local_file,
+)
+
+# Persistent memory & Stage 3 multi-step workflows
+from modules.memory import (
+    remember_note,
+    recall_memory,
+    forget_note,
+)
+from modules.workflows import (
+    run_morning_brief as _run_morning_brief,
+    run_security_audit_workflow,
+)
+
+
+def run_morning_brief(save_report: bool = True) -> str:
+    return _run_morning_brief(system_report_fn=get_system_report, save_report=save_report)
+
+
 _before_disk_run_tool = run_tool
 
 def run_tool(tool_name, arguments=None):
@@ -907,6 +931,15 @@ def run_tool(tool_name, arguments=None):
         "preview_folder_organization": preview_folder_organization,
         "organize_folder_batch": organize_folder_batch,
         "undo_last_organization": undo_last_organization,
+        "get_security_posture": get_security_posture,
+        "get_listening_ports": get_listening_ports,
+        "get_startup_audit": get_startup_audit,
+        "hash_local_file": hash_local_file,
+        "remember_note": remember_note,
+        "recall_memory": recall_memory,
+        "forget_note": forget_note,
+        "run_morning_brief": run_morning_brief,
+        "run_security_audit_workflow": run_security_audit_workflow,
     }
 
     function = disk_tools.get(tool_name)

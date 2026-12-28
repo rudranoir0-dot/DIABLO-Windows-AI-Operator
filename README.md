@@ -5,8 +5,9 @@
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Platform](https://img.shields.io/badge/Windows-11-0078D6?style=for-the-badge&logo=windows11&logoColor=white)
 ![AI Core](https://img.shields.io/badge/AI_Core-Groq_%2B_Gemini-9D7BFF?style=for-the-badge)
-![Voice](https://img.shields.io/badge/Voice-Whisper_v3_Turbo_%2B_TTS-4DE8F4?style=for-the-badge)
-![Safety](https://img.shields.io/badge/Execution-Human--in--the--Loop-5CE6B0?style=for-the-badge)
+![Voice](https://img.shields.io/badge/Voice-Whisper_v3_%2B_Neural_TTS-4DE8F4?style=for-the-badge)
+![Security](https://img.shields.io/badge/Stage_5-Defensive_Security_Toolkit-E6C27A?style=for-the-badge)
+![Tests](https://img.shields.io/badge/Tests-Pytest_Verified-5CE6B0?style=for-the-badge)
 
 **A safety-first, voice-capable Python AI desktop operator for Windows system telemetry, smart file intelligence, deterministic batch organization, and guarded disk management.**
 
@@ -36,10 +37,21 @@ flowchart LR
 
 ## Key Capabilities
 
-### 1. Hands-Free Voice Interface (`modules/voice.py`)
+### 1. Hands-Free Neural Voice Interface with Barge-In (`modules/voice.py`)
 - **Speech-to-Text (STT):** Captures live microphone audio via `sounddevice` with automatic silence detection and transcribes via **Groq `whisper-large-v3-turbo`**.
-- **Text-to-Speech (TTS):** Speaks concise summaries aloud using Windows' native offline `System.Speech.Synthesis` engine (no external TTS keys required).
-- Supports continuous hands-free mode (`/voice`), single voice commands (`/listen` / `/v`), and toggleable spoken replies (`/speak on` / `/speak off`).
+- **Lifelike Neural TTS + Instant Barge-In:** Uses free **Microsoft Edge Neural TTS (`edge-tts`)** (`andrew`, `guy`, `aria`, `sonia`, `ryan`) played natively via Windows `winmm` with automatic offline fallback to Windows SAPI. Start speaking (or tap `Space`) mid-sentence to cut DIABLO off instantly — a 0.6s rolling pre-buffer captures your opening words seamlessly just like Gemini Live.
+- Supports `/voice`, `/listen` (`/v`), `/voicepick <name>`, `/bargein high|medium|low`, and `/speak on|off`.
+
+### 2. Stage 5 — Defensive Cybersecurity Toolkit (`modules/security_toolkit.py`)
+- **Host Security Posture (`/secposture`):** Audits Microsoft Defender real-time/tamper protection & signature age, Windows Firewall profiles (Domain/Private/Public), and UAC status.
+- **Listening Ports & Processes (`/ports`):** Maps every active listening TCP/UDP socket to its PID, process name, and exposure scope (`0.0.0.0`/`::` vs `LOCAL`).
+- **Startup Persistence Audit (`/startup`):** Inspects `HKCU`/`HKLM` Run registry keys and Startup folders for unauthorized persistence entries.
+- **File Hash & Triage (`/hash <path>`):** Computes MD5, SHA-1, and SHA-256 digests locally with a direct VirusTotal lookup URL.
+
+### 3. Stage 3 — Multi-Step Workflows & Persistent Memory (`modules/workflows.py`, `modules/memory.py`)
+- **Morning Brief (`/brief`):** Chains System Health + Disk Layout + Security Posture + Top Listening Ports and saves a timestamped Markdown report in `logs/`.
+- **Defensive Security Audit (`/secaudit`):** Chains Security Posture + Listening Ports + Startup Persistence Audit and exports a Markdown snapshot.
+- **Persistent Memory (`/remember`, `/memory`, `/forget`):** Saves user preferences locally in `logs/memory.json` (git-ignored) and injects them into DIABLO's system prompt across restarts.
 
 ### 2. Guarded Windows Disk & Volume Manager (`modules/disk_manager.py`)
 - **Read-Only Partition Forensics (`/disks`):** Inspects every physical disk, GPT/MBR partition, offset, unallocated gap, drive letter, free space, and Administrator elevation status.
@@ -83,7 +95,14 @@ DIABLO-Windows-AI-Operator/
 │   ├── file_intelligence.py          # Storage audits, large/old file & type reports
 │   ├── file_manager.py               # Restricted Desktop/Documents/Downloads file ops
 │   ├── folder_organizer.py           # Deterministic batch organizer + undo manifest
-│   └── voice.py                      # Mic capture, Groq Whisper STT & Windows TTS
+│   ├── memory.py                     # Local persistent user preference memory
+│   ├── security_toolkit.py           # Defender/Firewall/UAC, ports, startup & file hashing
+│   ├── voice.py                      # Neural edge-tts, 1ms winmm barge-in & Groq Whisper STT
+│   └── workflows.py                  # Multi-step Morning Brief & Security Audit workflows
+├── tests/
+│   └── test_diablo_modules.py        # Offline pytest suite for guardrails & core modules
+├── diablo.bat                        # Double-click / CLI Windows launcher
+├── pytest.ini
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
@@ -118,10 +137,11 @@ Copy-Item .env.example .env
 
 | Category | Command | Description |
 |---|---|---|
-| **Voice** | `/voice` | Toggle hands-free Voice Mode (speak & hear replies) |
-| **Voice** | `/listen` or `/v` | Speak a single voice command |
-| **Voice** | `/speak on` / `/speak off` | Toggle offline Windows TTS replies |
-| **Voice** | `/voicestatus` | Check microphone, `sounddevice`, Whisper & TTS status |
+| **Voice** | `/voice` · `/listen` · `/voicepick andrew` | Hands-free voice, single capture & neural voice switcher |
+| **Voice** | `/bargein high\|medium\|low` · `/speak on\|off` | Tune interrupt sensitivity & spoken replies |
+| **Security** | `/secposture` · `/ports` · `/startup` · `/hash <file>` | Defender/Firewall/UAC, open ports/PIDs, startup keys & SHA-256 |
+| **Workflows** | `/brief` · `/secaudit` | Multi-step Morning Brief & Security Audit (saves Markdown reports) |
+| **Memory** | `/remember <note>` · `/memory` · `/forget <id>` | Persist user preferences locally across restarts |
 | **Disks** | `/disks` or `/partitions` | Inspect physical disks, partitions, gaps & Admin status |
 | **Disks** | `plan merging D and E` | Read-only merge preflight + data safety check |
 | **Organizer** | `/preview desktop` | Dry-run preview of loose top-level file grouping |
@@ -149,7 +169,15 @@ Copy-Item .env.example .env
 
 - [x] **Stage 1 — System Monitor:** Live CPU, RAM, process, storage, and network telemetry
 - [x] **Stage 2 — Smart File & Document Intelligence:** Audits, duplicates, 3-layer search, and deterministic batch organizer with undo
-- [x] **Stage 2.5 — Voice Interface & Guarded Disk Manager:** Groq Whisper STT, Windows TTS, and safety-gated partition management
-- [ ] **Stage 3 — Multi-Step Workflow Engine:** Composable task pipelines with checkpointing
+- [x] **Stage 2.5 — Neural Voice Interface & Guarded Disk Manager:** Free `edge-tts` + instant barge-in, Groq Whisper STT, and safety-gated partition management
+- [x] **Stage 3 — Multi-Step Workflows & Persistent Memory:** `/brief` & `/secaudit` automated Markdown reports + local preference memory
+- [x] **Stage 5 — Defensive Cybersecurity Toolkit:** Defender/Firewall/UAC posture, listening ports/PIDs, startup persistence audit & file hashing
 - [ ] **Stage 4 — Screen Awareness:** Controlled desktop UI inspection and interaction
-- [ ] **Stage 5 — Defensive Cybersecurity Toolkit:** Local security posture & log diagnostics
+
+---
+
+## Testing
+
+```powershell
+.\venv\Scripts\python.exe -m pytest -v
+```
