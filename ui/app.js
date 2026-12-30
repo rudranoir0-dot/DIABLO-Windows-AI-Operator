@@ -17,6 +17,8 @@ const state = {
   micPollTimer: null,
   modalApproval: null,
   lastFocused: null,
+  connFailures: 0,
+  disconnected: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -104,12 +106,81 @@ function applyMeter(barEl, pct) {
   barEl.classList.toggle("warn", p >= 72 && p < 88);
 }
 
+function renderTrendChart(history) {
+  const svg = $("sysTrendSvg");
+  if (!svg || !history || !history.length) return;
+  const pts = history.slice(-30);
+  const w = 600;
+  const h = 110;
+  const pad = 8;
+  const stepX = pts.length > 1 ? (w - pad * 2) / (pts.length - 1) : 0;
+  const toPath = (key) =>
+    pts
+      .map((p, i) => {
+        const x = pad + i * stepX;
+        const val = Math.max(0, Math.min(100, Number(p[key]) || 0));
+        const y = h - pad - (val / 100) * (h - pad * 2);
+        return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+
+  const gridLines = [25, 50, 75]
+    .map((g) => {
+      const y = (h - pad - (g / 100) * (h - pad * 2)).toFixed(1);
+      return `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="currentColor" stroke-opacity="0.08" stroke-dasharray="3 3" />`;
+    })
+    .join("");
+
+  svg.innerHTML =
+    gridLines +
+    `<path d="${toPath("ram")}" fill="none" stroke="var(--green)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />` +
+    `<path d="${toPath("cpu")}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`;
+
+  const last = pts[pts.length - 1];
+  $("trendCpuNow").textContent = `${last.cpu}%`;
+  $("trendRamNow").textContent = `${last.ram}%`;
+  const maxCpu = Math.max(...pts.map((p) => p.cpu));
+  const maxRam = Math.max(...pts.map((p) => p.ram));
+  $("trendFoot").textContent = `${pts.length} live sample(s) · Peak CPU ${maxCpu}% · Peak RAM ${maxRam}% · Updated ${last.t}`;
+}
+
+function renderErrorRecovery(container, message, technical, retryFn) {
+  container.replaceChildren();
+  const box = el("div", "error-recovery");
+  const head = el("div", "error-recovery-head");
+  head.appendChild(el("span", "", message));
+  const retry = el("button", "btn-secondary", "Retry");
+  retry.type = "button";
+  retry.addEventListener("click", retryFn);
+  head.appendChild(retry);
+  box.appendChild(head);
+  if (technical && technical !== message) {
+    const det = el("details", "tech-details");
+    det.appendChild(el("summary", "", "Technical Details"));
+    det.appendChild(el("pre", "code-output", technical));
+    box.appendChild(det);
+  }
+  container.appendChild(box);
+}
+
 async function pollTelemetry() {
   try {
     const d = await apiFetch("/api/telemetry");
+    if (state.disconnected) {
+      state.disconnected = false;
+      $("disconnectedBanner").classList.add("hidden");
+      $("sidebarDot").className = "status-dot ok";
+      toast("Reconnected to DIABLO service", "ok");
+    }
+    state.connFailures = 0;
+
     $("sidebarOsTag").textContent = d.os_label || "Windows";
     $("sidebarHostTag").textContent = d.hostname || "Windows Operator";
     $("sidebarModelTag").textContent = d.model ? `${d.engine} · ${d.model}` : "Local Mode";
+    const privNote = $("aiPrivacyNote");
+    if (privNote && d.model) {
+      privNote.textContent = `Natural-language prompts are sent to ${d.engine} (${d.model}) · Local tabs and /system, /disks, /secposture stay on this PC`;
+    }
 
     $("ovCpu").textContent = `${d.cpu_percent}%`;
     applyMeter($("ovCpuBar"), d.cpu_percent);
@@ -129,8 +200,17 @@ async function pollTelemetry() {
       ? `Battery ${d.battery.percent}% (${d.battery.plugged ? "Plugged in" : "On battery"})`
       : "AC Power";
 
+    if (d.history && d.history.length) renderTrendChart(d.history);
     setSpeakingUi(Boolean(d.speaking));
-  } catch {}
+  } catch {
+    state.connFailures += 1;
+    if (state.connFailures >= 2 && !state.disconnected) {
+      state.disconnected = true;
+      $("disconnectedBanner").classList.remove("hidden");
+      $("sidebarDot").className = "status-dot err";
+      $("sidebarOsTag").textContent = "Disconnected";
+    }
+  }
 }
 
 async function loadOverview() {
@@ -395,8 +475,7 @@ async function loadSecurity(force = false) {
   } catch (err) {
     $("secPanelBadge").className = "badge danger";
     $("secPanelBadge").textContent = "Error";
-    $("secStructuredBody").replaceChildren(el("div", "empty-note", `Security check failed: ${err.message}`));
-    toast(err.message, "err");
+    renderErrorRecovery($("secStructuredBody"), "Could not complete Windows security check.", err.message, () => loadSecurity(true));
   }
 }
 
@@ -940,7 +1019,7 @@ function showAssistantEmpty() {
   setExecState("ready", "Ready");
 }
 
-function appendMessage(role, content, timeStr, attachments = [], toolEvents = []) {
+function appendMessage(role, content, timeStr, attachments = [], toolEvents = [], externalAi = null) {
   $("assistantEmpty").classList.add("hidden");
   $("chatFeed").classList.remove("hidden");
 
@@ -994,7 +1073,12 @@ function appendMessage(role, content, timeStr, attachments = [], toolEvents = []
   });
 
   wrap.appendChild(bubble);
-  wrap.appendChild(el("div", "msg-meta", timeStr || ""));
+  const metaRow = el("div", "msg-meta");
+  if (timeStr) metaRow.appendChild(el("span", "", timeStr));
+  if (role === "assistant" && externalAi !== null && externalAi !== undefined) {
+    metaRow.appendChild(el("span", "badge neutral", externalAi ? "External AI" : "Local Only"));
+  }
+  wrap.appendChild(metaRow);
   $("chatFeed").appendChild(wrap);
   $("chatFeed").scrollTop = $("chatFeed").scrollHeight;
 }
@@ -1085,7 +1169,7 @@ function handleServerReply(data) {
   if (data.reply) {
     const failed = data.ok === false || data.reply.startsWith("Model error:") || data.reply.startsWith("Error:") || data.reply.startsWith("Tool execution error");
     setExecState(failed ? "failed" : "completed", failed ? "Operation failed" : "Completed");
-    appendMessage("assistant", data.reply, data.time, data.attachments || [], data.tool_events || []);
+    appendMessage("assistant", data.reply, data.time, data.attachments || [], data.tool_events || [], data.external_ai);
     if (!failed && $("ttsToggle").checked) setSpeakingUi(true);
   }
   refreshChats();
@@ -1366,7 +1450,8 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Overview
+// Overview & Reconnect
+$("reconnectBtn").addEventListener("click", () => pollTelemetry());
 $("ovMorningBriefBtn").addEventListener("click", () => sendMessage("/brief"));
 $("ovAskAiBtn").addEventListener("click", () => switchView("assistant"));
 

@@ -234,6 +234,7 @@ def test_desktop_ui_server_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert body["status"] == "ok"
     assert 0 <= body["cpu_percent"] <= 100
     assert 0 <= body["ram_percent"] <= 100
+    assert isinstance(body.get("history"), list) and len(body["history"]) >= 1
 
     # Gated slash command returns interactive approval card instead of executing blindly
     chat_res = client.post("/api/chat", json={"message": "/screenshot", "mode": "diablo", "speak": False})

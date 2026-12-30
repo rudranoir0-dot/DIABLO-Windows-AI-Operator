@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#161618" id="themeColorMeta" />
   <title>DIABLO — Windows System Operator</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%231c1c1e'/%3E%3Cpath d='M9 9 L14 14.5 L22 14.5 L27 9 L26 21 C26 26.5 22 29.5 18 29.5 C14 29.5 10 26.5 10 21 Z' fill='%23f5f5f7'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/ui/styles.css?v=7" />
+  <link rel="stylesheet" href="/ui/tokens.css?v=8" />
+  <link rel="stylesheet" href="/ui/styles.css?v=8" />
 </head>
 <body>
   <a href="#mainWorkspace" class="skip-link">Skip to main content</a>
@@ -29,31 +30,31 @@
 
       <nav class="nav-groups">
         <div class="nav-group" role="list">
-          <button class="nav-item active" data-view="overview" type="button" aria-current="page">
+          <button class="nav-item active" data-view="overview" type="button" aria-current="page" title="Overview (Alt+1)">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
             <span>Overview</span>
           </button>
-          <button class="nav-item" data-view="security" type="button">
+          <button class="nav-item" data-view="security" type="button" title="Security Centre (Alt+2)">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             <span>Security Centre</span>
           </button>
-          <button class="nav-item" data-view="system" type="button">
+          <button class="nav-item" data-view="system" type="button" title="System Monitor (Alt+3)">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             <span>System Monitor</span>
           </button>
-          <button class="nav-item" data-view="files" type="button">
+          <button class="nav-item" data-view="files" type="button" title="File Intelligence (Alt+4)">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
             <span>File Intelligence</span>
           </button>
-          <button class="nav-item" data-view="apps" type="button">
+          <button class="nav-item" data-view="apps" type="button" title="Applications (Alt+5)">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
             <span>Applications</span>
           </button>
-          <button class="nav-item" data-view="disks" type="button">
+          <button class="nav-item" data-view="disks" type="button" title="Disk Management (Alt+6)">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
             <span>Disk Management</span>
           </button>
-          <button class="nav-item" data-view="screen" type="button">
+          <button class="nav-item" data-view="screen" type="button" title="Screen Control (Alt+7)">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             <span>Screen Control</span>
           </button>
@@ -62,11 +63,11 @@
         <div class="nav-divider" role="separator"></div>
 
         <div class="nav-group" role="list">
-          <button class="nav-item" data-view="assistant" type="button">
+          <button class="nav-item" data-view="assistant" type="button" title="AI Assistant (Alt+8)">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             <span>AI Assistant</span>
           </button>
-          <button class="nav-item" data-view="settings" type="button">
+          <button class="nav-item" data-view="settings" type="button" title="Settings (Alt+9)">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
             <span>Settings</span>
           </button>
@@ -86,6 +87,10 @@
 
     <!-- ==================== MAIN CONTENT WORKSPACE ==================== -->
     <main id="mainWorkspace" class="main-stage" tabindex="-1">
+      <div id="disconnectedBanner" class="disconnected-banner hidden" role="alert">
+        <span>Connection to the local DIABLO service was interrupted. Check that DIABLO is running.</span>
+        <button id="reconnectBtn" class="btn-secondary" type="button">Retry Connection</button>
+      </div>
 
       <!-- 1. OVERVIEW -->
       <section id="view-overview" class="view active" aria-labelledby="title-overview">
@@ -247,6 +252,20 @@
         </header>
 
         <div class="view-scroll">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Live CPU &amp; Memory Trend</h2>
+              <div class="trend-legend mono">
+                <span class="leg-item"><i class="leg-swatch cpu"></i>CPU <strong id="trendCpuNow">--%</strong></span>
+                <span class="leg-item"><i class="leg-swatch ram"></i>RAM <strong id="trendRamNow">--%</strong></span>
+              </div>
+            </div>
+            <div class="trend-body">
+              <svg id="sysTrendSvg" class="trend-svg" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="Live CPU and Memory usage trend"></svg>
+              <div class="trend-foot mono" id="trendFoot">Collecting live samples every 3s...</div>
+            </div>
+          </div>
+
           <div class="panel">
             <div class="panel-head">
               <h2>Top Processes by Memory</h2>
@@ -436,7 +455,7 @@
           <div class="panel">
             <div class="panel-head">
               <h2>Inspect Current Screen with Gemini Vision</h2>
-              <span class="badge ok">In-Memory Only</span>
+              <span class="badge info">External AI · In-Memory Only</span>
             </div>
             <form id="screenVisionForm" class="inline-form">
               <input id="screenVisionInput" class="input" type="text" placeholder="Ask about your screen (leave blank for a general summary)..." />
@@ -522,6 +541,7 @@
                 <input id="chatInput" type="text" placeholder="Enter a command or question..." autocomplete="off" />
                 <button id="sendBtn" class="btn-primary" type="submit" disabled>Send</button>
               </form>
+              <div id="aiPrivacyNote" class="ai-privacy-note">Prompts use external AI when needed · Slash commands (/system, /disks, /secposture) stay on this PC</div>
             </div>
           </div>
         </div>
@@ -641,6 +661,6 @@
   <!-- ==================== TOAST NOTIFICATIONS ==================== -->
   <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/ui/app.js?v=7"></script>
+  <script src="/ui/app.js?v=8"></script>
 </body>
 </html>

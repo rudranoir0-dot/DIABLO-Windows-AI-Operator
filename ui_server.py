@@ -7,6 +7,7 @@ approval cards, neural voice (edge-tts + Groq Whisper), and Gemini Vision screen
 
 from __future__ import annotations
 
+import collections
 import json
 import os
 import platform
@@ -61,6 +62,7 @@ _SECRET_RE = re.compile(r"(AIza[0-9A-Za-z_\-]{20,}|gsk_[0-9A-Za-z]{20,}|sk-[0-9A
 _audit_lock = threading.Lock()
 _TTL_CACHE: dict[str, tuple[float, Any]] = {}
 _cache_lock = threading.Lock()
+_TELEMETRY_HISTORY: collections.deque[dict[str, Any]] = collections.deque(maxlen=30)
 
 
 def _redact_secrets(text: str) -> str:
@@ -649,6 +651,7 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
                 "pending_approval": None,
                 "model": ACTIVE_MODEL,
                 "engine": ACTIVE_ENGINE.upper(),
+                "external_ai": True,
             }
 
         # Process the first tool call (gemini parallel_tool_calls=False; execute sequentially)
@@ -844,6 +847,8 @@ def telemetry() -> dict[str, Any]:
             batt = {"percent": round(b.percent), "plugged": bool(b.power_plugged)}
     except Exception:
         pass
+    sample = {"t": datetime.now().strftime("%H:%M:%S"), "cpu": cpu, "ram": mem}
+    _TELEMETRY_HISTORY.append(sample)
     return {
         "status": "ok",
         "cpu_percent": cpu,
@@ -868,6 +873,7 @@ def telemetry() -> dict[str, Any]:
         "pending_approvals": len(PENDING_APPROVALS),
         "has_groq": "groq" in CLIENTS,
         "has_gemini": "gemini" in CLIENTS,
+        "history": list(_TELEMETRY_HISTORY),
     }
 
 
@@ -948,8 +954,9 @@ def post_chat(req: ChatRequest) -> dict[str, Any]:
                 "engine": ACTIVE_ENGINE.upper(),
             }
 
+        is_external = req.message.strip().lower().startswith(("/see", "/architect"))
         atts = _extract_attachments(direct_reply or "", "get_system_report" if req.message.strip().lower() in ("/system", "/health", "/storage") else "")
-        chat["ui_messages"].append({"role": "assistant", "content": direct_reply, "time": now_str, "attachments": atts})
+        chat["ui_messages"].append({"role": "assistant", "content": direct_reply, "time": now_str, "attachments": atts, "external_ai": is_external})
         _save_chats(CHATS)
         if req.speak and direct_reply:
             _speak_async(direct_reply)
@@ -961,7 +968,8 @@ def post_chat(req: ChatRequest) -> dict[str, Any]:
             "attachments": atts,
             "pending_approval": None,
             "model": ACTIVE_MODEL,
-            "engine": ACTIVE_ENGINE,
+            "engine": ACTIVE_ENGINE.upper(),
+            "external_ai": is_external,
         }
 
     chat["llm_messages"].append({"role": "user", "content": req.message})
