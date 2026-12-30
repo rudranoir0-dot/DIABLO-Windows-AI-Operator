@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Diablo AI — Personal Windows Operator</title>
-  <link rel="stylesheet" href="/ui/styles.css" />
+  <link rel="stylesheet" href="/ui/styles.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
@@ -387,6 +387,13 @@
     </div>
   </div>
 
-  <script src="/ui/app.js"></script>
+  <!-- Global Instant Stop-Speaking Pill (visible on ALL views while Diablo speaks) -->
+  <button id="globalStopSpeakBtn" class="global-stop-pill hidden" type="button" title="Stop Diablo speaking immediately (Esc)">
+    <span>&#9632;</span>
+    <span>Stop Speaking</span>
+    <kbd>Esc</kbd>
+  </button>
+
+  <script src="/ui/app.js?v=3"></script>
 </body>
 </html>

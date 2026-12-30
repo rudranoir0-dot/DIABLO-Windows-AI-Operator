@@ -232,43 +232,46 @@ RULES:
 # ============================================================
 
 _audio_lock = threading.Lock()
-_current_player: Any = None
+_stop_speech_event: threading.Event | None = None
+_is_speaking: bool = False
 _mic_recorder = InteractiveMicRecorder()
 
 
 def _stop_current_speech() -> None:
-    global _current_player
+    global _stop_speech_event
     with _audio_lock:
-        if _current_player is not None:
-            try:
-                _current_player.stop()
-            except Exception:
-                pass
-            _current_player = None
+        if _stop_speech_event is not None:
+            _stop_speech_event.set()
 
 
 def _speak_async(text: str) -> None:
-    global _current_player
+    global _stop_speech_event, _is_speaking
     _stop_current_speech()
     cleaned = _clean_for_speech(text, max_chars=380)
     if not cleaned:
         return
 
+    stop_evt = threading.Event()
+    with _audio_lock:
+        _stop_speech_event = stop_evt
+
     def _worker() -> None:
-        global _current_player
+        global _is_speaking
+        # Small yield so any previous worker finishes closing its MCI handle cleanly
+        time.sleep(0.06)
+        if stop_evt.is_set():
+            return
         player = _start_audio_playback(cleaned)
         if player is None:
             return
-        with _audio_lock:
-            _current_player = player
+        _is_speaking = True
         try:
-            while player.is_playing():
-                time.sleep(0.1)
+            while player.is_playing() and not stop_evt.is_set():
+                time.sleep(0.05)
         finally:
+            # Always stop & close MCI on the SAME OS thread that opened it!
             player.stop()
-            with _audio_lock:
-                if _current_player is player:
-                    _current_player = None
+            _is_speaking = False
 
     threading.Thread(target=_worker, daemon=True).start()
 
@@ -579,6 +582,8 @@ async def security_headers(request, call_next):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "no-referrer"
+    if request.url.path == "/" or request.url.path.startswith("/ui/"):
+        resp.headers["Cache-Control"] = "no-store, must-revalidate"
     return resp
 
 
@@ -629,6 +634,7 @@ def telemetry() -> dict[str, Any]:
         "mode": ENGINE_MODE.upper(),
         "voice_key": CURRENT_VOICE_KEY,
         "voices": list(NEURAL_VOICES.keys()),
+        "speaking": _is_speaking,
         "has_groq": "groq" in CLIENTS,
         "has_gemini": "gemini" in CLIENTS,
     }

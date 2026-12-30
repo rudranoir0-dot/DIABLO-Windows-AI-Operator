@@ -23,6 +23,7 @@ const els = {
   liveStatus: document.getElementById("liveStatus"),
   modeSelect: document.getElementById("modeSelect"),
   stopSpeakBtn: document.getElementById("stopSpeakBtn"),
+  globalStopSpeakBtn: document.getElementById("globalStopSpeakBtn"),
   headerMicBtn: document.getElementById("headerMicBtn"),
   headerVisionBtn: document.getElementById("headerVisionBtn"),
   homeHero: document.getElementById("homeHero"),
@@ -219,6 +220,16 @@ function appendApprovalCard(approval) {
   els.chatFeed.scrollTop = els.chatFeed.scrollHeight;
 }
 
+function setSpeakingUi(isSpeaking) {
+  els.stopSpeakBtn.classList.toggle("hidden", !isSpeaking);
+  els.globalStopSpeakBtn.classList.toggle("hidden", !isSpeaking);
+}
+
+async function stopSpeakingImmediately() {
+  setSpeakingUi(false);
+  await fetch("/api/voice/stop", { method: "POST" }).catch(() => {});
+}
+
 function handleServerReply(data) {
   if (data.chat_id) state.chatId = data.chat_id;
   if (data.title) els.chatHeaderTitle.textContent = data.title;
@@ -230,27 +241,36 @@ function handleServerReply(data) {
   }
   if (data.reply) {
     appendMessage("assistant", data.reply, data.time, data.attachments || []);
-    if (els.ttsToggle.checked) els.stopSpeakBtn.classList.remove("hidden");
+    if (els.ttsToggle.checked) setSpeakingUi(true);
   }
   refreshChats();
 }
 
 async function sendMessage(text) {
   const cleaned = (text || "").trim();
-  if (!cleaned || state.busy) return;
+  if (!cleaned) return;
   switchView("chat");
+  if (state.busy) {
+    setStatus("Still finishing previous task...", true);
+    return;
+  }
+  stopSpeakingImmediately();
   state.busy = true;
   els.sendBtn.disabled = true;
   els.chatInput.value = "";
 
   const now = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   appendMessage("user", cleaned, now);
-  setStatus("Thinking...", true);
+  setStatus("Running...", true);
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 45000);
 
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({
         message: cleaned,
         chat_id: state.chatId,
@@ -262,8 +282,10 @@ async function sendMessage(text) {
     if (!res.ok) throw new Error(data.detail || "Request failed");
     handleServerReply(data);
   } catch (err) {
-    appendMessage("assistant", `Error: ${err.message}`, now);
+    const msg = err.name === "AbortError" ? "Request timed out after 45s." : err.message;
+    appendMessage("assistant", `Error: ${msg}`, now);
   } finally {
+    clearTimeout(timeoutId);
     state.busy = false;
     els.sendBtn.disabled = false;
     setStatus("Online · Ready to assist");
@@ -361,6 +383,7 @@ async function pollTelemetry() {
     els.miniRam.textContent = `${d.ram_percent}%`;
     els.miniDisk.textContent = `${d.storage_percent}%`;
     if (d.model) els.sidebarModelTag.textContent = `${d.engine} · ${d.model}`;
+    setSpeakingUi(Boolean(d.speaking));
   } catch {}
 }
 
@@ -470,9 +493,28 @@ function renderMemoryList(items) {
 }
 
 // ==================== EVENT BINDINGS ====================
-document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
-document.querySelectorAll(".hero-tile, .tool-card").forEach((b) => b.addEventListener("click", () => sendMessage(b.dataset.prompt)));
-document.querySelectorAll("[data-run-wf]").forEach((b) => b.addEventListener("click", () => sendMessage(b.dataset.runWf)));
+document.addEventListener("click", (e) => {
+  const navBtn = e.target.closest(".nav-btn");
+  if (navBtn && navBtn.dataset.view) {
+    switchView(navBtn.dataset.view);
+    return;
+  }
+  const promptBtn = e.target.closest(".hero-tile, .tool-card");
+  if (promptBtn && promptBtn.dataset.prompt) {
+    sendMessage(promptBtn.dataset.prompt);
+    return;
+  }
+  const wfBtn = e.target.closest("[data-run-wf]");
+  if (wfBtn && wfBtn.dataset.runWf) {
+    sendMessage(wfBtn.dataset.runWf);
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    stopSpeakingImmediately();
+  }
+});
 
 els.chatForm.addEventListener("submit", (e) => { e.preventDefault(); sendMessage(els.chatInput.value); });
 els.newChatIconBtn.addEventListener("click", () => { state.chatId = null; switchView("chat"); showHero(); });
@@ -490,10 +532,8 @@ els.voiceCloseBtn.addEventListener("click", async () => {
   closeVoiceOverlay();
 });
 
-els.stopSpeakBtn.addEventListener("click", async () => {
-  await fetch("/api/voice/stop", { method: "POST" }).catch(() => {});
-  els.stopSpeakBtn.classList.add("hidden");
-});
+els.stopSpeakBtn.addEventListener("click", stopSpeakingImmediately);
+els.globalStopSpeakBtn.addEventListener("click", stopSpeakingImmediately);
 
 els.modeSelect.addEventListener("change", () => { state.mode = els.modeSelect.value; });
 
