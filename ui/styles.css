@@ -104,6 +104,20 @@ button, input, select {
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: fixed;
+  left: -9999px;
+  top: 8px;
+  z-index: 200;
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  background: var(--blue);
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus { left: 12px; }
+
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
 
@@ -404,6 +418,7 @@ button, input, select {
   overflow: hidden;
 }
 .meter-fill {
+  width: 0%;
   height: 100%;
   background: var(--blue);
   border-radius: 99px;

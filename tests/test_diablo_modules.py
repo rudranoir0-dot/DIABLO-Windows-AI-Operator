@@ -319,6 +319,48 @@ def test_close_app_never_closes_windows_shell_host(monkeypatch: pytest.MonkeyPat
     assert posted == [102]
 
 
+def test_security_hardening_csp_origin_host_audit_and_secret_block(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi.testclient import TestClient
+    import ui_server
+
+    monkeypatch.setattr(ui_server, "AUDIT_LOG_PATH", tmp_path / "audit.jsonl")
+    client = TestClient(ui_server.app)
+
+    # Strict CSP and response timing headers present
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "default-src 'self'" in r.headers.get("content-security-policy", "")
+    assert "x-response-time-ms" in r.headers
+
+    # Cross-origin CSRF mutation blocked
+    csrf = client.post(
+        "/api/memory",
+        json={"note": "evil injection"},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert csrf.status_code == 403
+
+    # Untrusted Host (DNS rebinding) blocked
+    rebind = client.get("/api/telemetry", headers={"Host": "evil.attacker.com:8765"})
+    assert rebind.status_code == 403
+
+    # Secret .env hashing blocked
+    fake_env = tmp_path / ".env"
+    fake_env.write_text("GEMINI_API_KEY=AIzaSyTestSecretKey123456789012345\n", encoding="utf-8")
+    blocked = security_toolkit.hash_local_file(str(fake_env))
+    assert "Blocked:" in blocked
+
+    # Audit log captures blocked security events
+    audit = client.get("/api/audit-log")
+    assert audit.status_code == 200
+    events = [e["event"] for e in audit.json()["entries"]]
+    assert "ORIGIN_BLOCKED" in events
+    assert "HOST_BLOCKED" in events
+
+
+
 
 
 

@@ -12,6 +12,7 @@ const state = {
   isRecording: false,
   micPollTimer: null,
   modalApproval: null,
+  lastFocused: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -124,11 +125,36 @@ async function loadOverview() {
 }
 
 // ==================== SECURITY CENTRE ====================
+async function loadAuditLogText() {
+  $("secPanelTitle").textContent = "Security & Approval Audit Trail (logs/audit.jsonl)";
+  $("secOutput").textContent = "Loading audit trail...";
+  try {
+    const data = await (await fetch("/api/audit-log?limit=40")).json();
+    const entries = data.entries || [];
+    if (!entries.length) {
+      $("secOutput").textContent = "No audit events recorded yet.";
+      return;
+    }
+    $("secOutput").textContent = entries
+      .map((e) => {
+        const meta = Object.entries(e.detail || {}).map(([k, v]) => `${k}=${v}`).join("  ");
+        return `${e.ts}  ${e.event.padEnd(22)}  ${meta}`;
+      })
+      .join("\n");
+  } catch (err) {
+    $("secOutput").textContent = `Could not read audit log: ${err.message}`;
+  }
+}
+
 function renderSecurityTab() {
   const isHash = state.secTab === "hash";
   $("secReportPanel").classList.toggle("hidden", isHash);
   $("secHashPanel").classList.toggle("hidden", !isHash);
   if (isHash) return;
+  if (state.secTab === "audit") {
+    loadAuditLogText();
+    return;
+  }
 
   const titles = {
     posture: "Windows Defender, Firewall & UAC",
@@ -145,10 +171,11 @@ function renderSecurityTab() {
 
 async function loadSecurity(force = false) {
   renderSecurityTab();
+  if (state.secTab === "audit") return;
   if (state.secCache && !force) return;
   $("secOutput").textContent = "Inspecting Windows security posture, open ports, and startup keys...";
   try {
-    state.secCache = await (await fetch("/api/security/overview")).json();
+    state.secCache = await (await fetch(`/api/security/overview${force ? "?refresh=true" : ""}`)).json();
     renderSecurityTab();
     if (force) toast("Security inspection updated", "ok");
   } catch (err) {
@@ -328,9 +355,9 @@ async function loadApps() {
 }
 
 // ==================== DISK MANAGEMENT ====================
-async function loadDisks() {
+async function loadDisks(force = false) {
   try {
-    const data = await (await fetch("/api/disks")).json();
+    const data = await (await fetch(`/api/disks${force ? "?refresh=true" : ""}`)).json();
     const wrap = $("disksCards");
     wrap.replaceChildren();
     if (!data.disks || !data.disks.length) {
@@ -410,6 +437,7 @@ function renderArgSummary(container, args) {
 }
 
 function openApprovalModal(approval, onDone) {
+  state.lastFocused = document.activeElement;
   state.modalApproval = { approval, onDone };
   $("approvalModalTitle").textContent = approval.label || "Confirmation Required";
   $("approvalModalDesc").textContent = `DIABLO requires your explicit approval to run '${approval.tool_name}'.`;
@@ -430,6 +458,10 @@ function openApprovalModal(approval, onDone) {
 function closeApprovalModal() {
   $("approvalModal").classList.add("hidden");
   state.modalApproval = null;
+  if (state.lastFocused && typeof state.lastFocused.focus === "function") {
+    state.lastFocused.focus();
+  }
+  state.lastFocused = null;
 }
 
 async function resolveApprovalModal(approved) {
@@ -720,6 +752,10 @@ function closeVoiceOverlay() {
   }
   $("voiceOverlay").classList.add("hidden");
   $("voiceOrb").style.transform = "scale(1)";
+  if (state.lastFocused && typeof state.lastFocused.focus === "function") {
+    state.lastFocused.focus();
+    state.lastFocused = null;
+  }
 }
 
 async function cancelVoiceOverlay() {
@@ -741,10 +777,12 @@ async function finishVoiceData(data) {
 
 async function startVoiceOverlay() {
   if (state.busy || state.isRecording) return;
+  state.lastFocused = document.activeElement;
   await stopSpeakingImmediately();
   $("voiceOverlay").classList.remove("hidden");
   $("voiceOverlayTitle").textContent = "Listening...";
   $("voiceOverlaySub").textContent = "Speak naturally. Pauses send automatically, or finish manually below.";
+  $("voiceStopBtn").focus();
 
   try {
     const res = await fetch("/api/voice/start", { method: "POST" });
@@ -854,6 +892,40 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
+  // WCAG Modal Focus Trap for open dialog sheets
+  const openModal = !$("approvalModal").classList.contains("hidden")
+    ? $("approvalModal")
+    : (!$("voiceOverlay").classList.contains("hidden") ? $("voiceOverlay") : null);
+  if (openModal && e.key === "Tab") {
+    const focusables = Array.from(openModal.querySelectorAll("button:not([disabled]), input:not([disabled])"))
+      .filter((n) => n.offsetParent !== null);
+    if (focusables.length) {
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
+
+  // WAI-ARIA ArrowLeft/ArrowRight navigation inside segmented tablists
+  if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target.closest(".segmented[role='tablist']")) {
+    const tabs = Array.from(e.target.closest(".segmented").querySelectorAll("[role='tab']"));
+    const idx = tabs.indexOf(e.target);
+    if (idx >= 0) {
+      e.preventDefault();
+      const next = tabs[(idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+      next.focus();
+      next.click();
+    }
+    return;
+  }
+
   if (e.key === "Escape") {
     if (!$("voiceOverlay").classList.contains("hidden")) cancelVoiceOverlay();
     else if (!$("approvalModal").classList.contains("hidden")) resolveApprovalModal(false);
@@ -913,7 +985,7 @@ $("appsRefreshBtn").addEventListener("click", loadApps);
 $("appsSearch").addEventListener("input", loadApps);
 
 // Disks
-$("disksRefreshBtn").addEventListener("click", loadDisks);
+$("disksRefreshBtn").addEventListener("click", () => loadDisks(true));
 $("disksOpenConsoleBtn").addEventListener("click", async () => {
   const r = await (await fetch("/api/disks/open-mgmt", { method: "POST" })).json();
   toast(r.message || "Opened Disk Management", "info");

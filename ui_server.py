@@ -11,9 +11,11 @@ import json
 import os
 import platform
 import re
+import secrets
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -21,7 +23,7 @@ from typing import Any
 import psutil
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAI
 from pydantic import BaseModel, Field
@@ -48,8 +50,65 @@ from tools import run_tool
 BASE_DIR = Path(__file__).resolve().parent
 UI_DIR = BASE_DIR / "ui"
 CHATS_PATH = BASE_DIR / "logs" / "ui_chats.json"
+AUDIT_LOG_PATH = BASE_DIR / "logs" / "audit.jsonl"
 
 load_dotenv(BASE_DIR / ".env")
+
+# Prime non-blocking psutil CPU counter once on startup
+psutil.cpu_percent(interval=None)
+
+_SECRET_RE = re.compile(r"(AIza[0-9A-Za-z_\-]{20,}|gsk_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z]{20,})")
+_audit_lock = threading.Lock()
+_TTL_CACHE: dict[str, tuple[float, Any]] = {}
+_cache_lock = threading.Lock()
+
+
+def _redact_secrets(text: str) -> str:
+    return _SECRET_RE.sub("[REDACTED]", str(text or ""))
+
+
+def _write_audit(event: str, detail: dict[str, Any] | None = None) -> None:
+    entry = {
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "event": event,
+        "detail": {k: _redact_secrets(str(v))[:160] for k, v in (detail or {}).items()},
+    }
+    try:
+        with _audit_lock:
+            AUDIT_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with AUDIT_LOG_PATH.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def _read_audit(limit: int = 40) -> list[dict[str, Any]]:
+    if not AUDIT_LOG_PATH.is_file():
+        return []
+    try:
+        lines = AUDIT_LOG_PATH.read_text(encoding="utf-8").splitlines()[-limit:]
+        out = []
+        for ln in reversed(lines):
+            try:
+                out.append(json.loads(ln))
+            except json.JSONDecodeError:
+                continue
+        return out
+    except OSError:
+        return []
+
+
+def _cached(key: str, ttl_seconds: float, force: bool, loader) -> Any:
+    now = time.monotonic()
+    if not force:
+        with _cache_lock:
+            hit = _TTL_CACHE.get(key)
+            if hit is not None and (now - hit[0]) < ttl_seconds:
+                return hit[1]
+    val = loader()
+    with _cache_lock:
+        _TTL_CACHE[key] = (now, val)
+    return val
 
 # ============================================================
 # AI CLIENTS & 6-MODEL AUTO-DISCOVERY POOL
@@ -338,9 +397,10 @@ def _get_or_create_chat(chat_id: str | None) -> dict[str, Any]:
 
 
 def _execute_direct_tool(name: str, arguments: dict[str, Any]) -> str:
+    t0 = time.perf_counter()
     args = _normalize_hyphens(arguments or {})
     if name == "ask_architect":
-        return ask_architect(
+        out = ask_architect(
             question=args.get("question", ""),
             clients=CLIENTS,
             models={"gemini": GEMINI_MODELS[0] if GEMINI_MODELS else None},
@@ -348,11 +408,15 @@ def _execute_direct_tool(name: str, arguments: dict[str, Any]) -> str:
             project=args.get("project", ""),
             context_file=args.get("context_file", ""),
         )
-    if name == "inspect_screen":
-        return inspect_screen_with_vision(args.get("question", ""), CLIENTS, GEMINI_MODELS)
-    if name == "find_on_screen":
-        return find_element_on_screen(args.get("target_description", ""), CLIENTS, GEMINI_MODELS)
-    return str(run_tool(name, args))
+    elif name == "inspect_screen":
+        out = inspect_screen_with_vision(args.get("question", ""), CLIENTS, GEMINI_MODELS)
+    elif name == "find_on_screen":
+        out = find_element_on_screen(args.get("target_description", ""), CLIENTS, GEMINI_MODELS)
+    else:
+        out = str(run_tool(name, args))
+    ms = round((time.perf_counter() - t0) * 1000, 1)
+    _write_audit("TOOL_EXECUTED", {"tool": name, "duration_ms": ms})
+    return _redact_secrets(out)
 
 
 def _call_llm(llm_messages: list[dict[str, Any]], mode: str) -> Any:
@@ -611,12 +675,48 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
 app = FastAPI(title="DIABLO AI Desktop Interface", version="5.0.0")
 
 
+_ALLOWED_HOSTS = {"127.0.0.1", "localhost", "testserver"}
+_ALLOWED_ORIGINS = {
+    "http://127.0.0.1:8765",
+    "http://localhost:8765",
+    "http://testserver",
+}
+_CSP_HEADER = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'"
+)
+
+
 @app.middleware("http")
 async def security_headers(request, call_next):
+    t0 = time.perf_counter()
+    host_raw = (request.headers.get("host") or "").split(":", 1)[0].strip().lower()
+    if host_raw and host_raw not in _ALLOWED_HOSTS:
+        _write_audit("HOST_BLOCKED", {"host": host_raw, "path": request.url.path})
+        return JSONResponse({"detail": "Host not permitted."}, status_code=403)
+
+    # Guard mutating endpoints against cross-site CSRF / untrusted origins
+    if request.method in {"POST", "PUT", "DELETE", "PATCH"}:
+        origin = (request.headers.get("origin") or "").strip().rstrip("/")
+        api_token = os.getenv("DIABLO_API_TOKEN", "").strip()
+        auth_hdr = (request.headers.get("authorization") or "").strip()
+        token_ok = bool(api_token and auth_hdr.startswith("Bearer ") and secrets.compare_digest(auth_hdr[7:], api_token))
+        if origin and origin not in _ALLOWED_ORIGINS and not token_ok:
+            _write_audit("ORIGIN_BLOCKED", {"origin": origin, "path": request.url.path})
+            return JSONResponse({"detail": "Cross-origin mutation blocked."}, status_code=403)
+
     resp = await call_next(request)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["Content-Security-Policy"] = _CSP_HEADER
+    resp.headers["X-Response-Time-Ms"] = f"{(time.perf_counter() - t0) * 1000:.1f}"
     if request.url.path == "/" or request.url.path.startswith("/ui/"):
         resp.headers["Cache-Control"] = "no-store, must-revalidate"
     return resp
@@ -653,7 +753,7 @@ def index() -> FileResponse:
 
 @app.get("/api/telemetry")
 def telemetry() -> dict[str, Any]:
-    cpu = round(psutil.cpu_percent(interval=0.08))
+    cpu = round(psutil.cpu_percent(interval=None))
     vm = psutil.virtual_memory()
     mem = round(vm.percent)
     try:
@@ -818,10 +918,13 @@ def post_approve(req: ApprovalRequest) -> dict[str, Any]:
     now_str = datetime.now().strftime("%I:%M %p")
 
     if not req.approved:
+        _write_audit("APPROVAL_DENIED", {"tool": tname})
         result = f"Action cancelled by user ({tname})."
     elif pending["typed_phrase"] and req.typed_confirmation.strip() != pending["typed_phrase"]:
+        _write_audit("APPROVAL_PHRASE_MISMATCH", {"tool": tname})
         result = f"Cancelled: confirmation phrase did not match '{pending['typed_phrase']}'."
     else:
+        _write_audit("APPROVAL_GRANTED", {"tool": tname})
         result = _execute_direct_tool(tname, targs)
 
     atts = _extract_attachments(result)
@@ -1046,11 +1149,24 @@ def api_system_details() -> dict[str, Any]:
 
 
 @app.get("/api/security/overview")
-def api_security_overview() -> dict[str, Any]:
-    posture = str(run_tool("get_security_posture", {}))
-    ports = str(run_tool("get_listening_ports", {"limit": 20}))
-    startup = str(run_tool("get_startup_audit", {}))
-    return {"posture": posture, "ports": ports, "startup": startup}
+def api_security_overview(refresh: bool = False) -> dict[str, Any]:
+    def _load() -> dict[str, Any]:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            f_posture = pool.submit(run_tool, "get_security_posture", {})
+            f_ports = pool.submit(run_tool, "get_listening_ports", {"limit": 20})
+            f_startup = pool.submit(run_tool, "get_startup_audit", {})
+            return {
+                "posture": str(f_posture.result()),
+                "ports": str(f_ports.result()),
+                "startup": str(f_startup.result()),
+            }
+
+    return _cached("security_overview", ttl_seconds=30.0, force=refresh, loader=_load)
+
+
+@app.get("/api/audit-log")
+def api_audit_log(limit: int = 40) -> dict[str, Any]:
+    return {"entries": _read_audit(max(1, min(limit, 100)))}
 
 
 @app.post("/api/security/hash")
@@ -1115,35 +1231,38 @@ def api_apps_close_request(req: AppActionRequest) -> dict[str, Any]:
 
 
 @app.get("/api/disks")
-def api_disks() -> dict[str, Any]:
-    from modules.disk_manager import _query_disk_topology, get_disk_layout
+def api_disks(refresh: bool = False) -> dict[str, Any]:
+    from modules.disk_manager import _query_disk_topology
 
-    layout = get_disk_layout()
-    topo = _query_disk_topology() or []
-    disks_clean: list[dict[str, Any]] = []
-    for d in topo:
-        parts = []
-        for p in d.get("Partitions") or []:
-            letter = (p.get("DriveLetter") or "").strip()
-            parts.append(
+    def _load() -> dict[str, Any]:
+        # Single PowerShell topology query instead of querying twice
+        topo = _query_disk_topology() or []
+        disks_clean: list[dict[str, Any]] = []
+        for d in topo:
+            parts = []
+            for p in d.get("Partitions") or []:
+                letter = (p.get("DriveLetter") or "").strip()
+                parts.append(
+                    {
+                        "letter": f"{letter}:" if letter else "System",
+                        "label": p.get("FileSystemLabel") or p.get("Type") or "",
+                        "size_gb": round((p.get("Size") or 0) / (1024**3), 1),
+                        "free_gb": round((p.get("SizeRemaining") or 0) / (1024**3), 1) if p.get("SizeRemaining") is not None else None,
+                        "protected": bool(p.get("IsBoot") or p.get("IsSystem") or letter.upper() == "C"),
+                    }
+                )
+            disks_clean.append(
                 {
-                    "letter": f"{letter}:" if letter else "System",
-                    "label": p.get("FileSystemLabel") or p.get("Type") or "",
-                    "size_gb": round((p.get("Size") or 0) / (1024**3), 1),
-                    "free_gb": round((p.get("SizeRemaining") or 0) / (1024**3), 1) if p.get("SizeRemaining") is not None else None,
-                    "protected": bool(p.get("IsBoot") or p.get("IsSystem") or letter.upper() == "C"),
+                    "number": d.get("Number"),
+                    "name": d.get("FriendlyName") or f"Disk {d.get('Number')}",
+                    "style": d.get("PartitionStyle") or "",
+                    "size_gb": round((d.get("Size") or 0) / (1024**3), 1),
+                    "partitions": parts,
                 }
             )
-        disks_clean.append(
-            {
-                "number": d.get("Number"),
-                "name": d.get("FriendlyName") or f"Disk {d.get('Number')}",
-                "style": d.get("PartitionStyle") or "",
-                "size_gb": round((d.get("Size") or 0) / (1024**3), 1),
-                "partitions": parts,
-            }
-        )
-    return {"layout_text": layout, "disks": disks_clean}
+        return {"disks": disks_clean}
+
+    return _cached("disks_topology", ttl_seconds=30.0, force=refresh, loader=_load)
 
 
 class MergePlanRequest(BaseModel):

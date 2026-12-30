@@ -267,6 +267,17 @@ def hash_local_file(path: str) -> str:
     if not target.is_file():
         return f"File not found: {cleaned}"
 
+    resolved = target.resolve()
+    name_low = resolved.name.lower()
+    path_low = str(resolved).lower()
+    if (
+        name_low == ".env"
+        or name_low.startswith(".env.")
+        or resolved.suffix.lower() in {".pem", ".key", ".p12", ".pfx"}
+        or "\\windows\\system32\\config\\" in path_low
+    ):
+        return "Blocked: refusing to read secret or protected system credential files."
+
     max_bytes = 100 * 1024 * 1024  # 100 MB safety cap
     size = target.stat().st_size
     if size > max_bytes:
