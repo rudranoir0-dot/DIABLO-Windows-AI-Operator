@@ -376,9 +376,9 @@ def _call_llm(llm_messages: list[dict[str, Any]], mode: str) -> Any:
     raise RuntimeError("All AI models failed: " + " | ".join(failures))
 
 
-def _extract_attachments(tool_output: str) -> list[dict[str, str]]:
-    """Detect saved screenshots or opened folders in tool output so the UI renders rich cards."""
-    cards: list[dict[str, str]] = []
+def _extract_attachments(tool_output: str, tool_name: str = "") -> list[dict[str, Any]]:
+    """Attach rich interactive cards (screenshots, live telemetry rings, folder cards) to chat replies."""
+    cards: list[dict[str, Any]] = []
     shot_match = re.search(r"Saved screenshot \([^)]+\) to:\s*(.+\.png)", tool_output, re.IGNORECASE)
     if shot_match:
         p = Path(shot_match.group(1).strip())
@@ -391,6 +391,27 @@ def _extract_attachments(tool_output: str) -> list[dict[str, str]]:
                     "url": f"/api/screenshots/{p.name}",
                 }
             )
+
+    if tool_name in ("get_system_report", "get_storage_report"):
+        try:
+            cpu = round(psutil.cpu_percent(interval=0.05))
+            ram = round(psutil.virtual_memory().percent)
+            disk = round(psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\").percent)
+            cards.append({"type": "telemetry", "cpu": cpu, "ram": ram, "storage": disk})
+        except Exception:
+            pass
+
+    folder_match = re.search(r"Opened (?:folder in File Explorer|File Explorer highlighting):\s*(.+)", tool_output)
+    if folder_match:
+        fp = Path(folder_match.group(1).strip())
+        cards.append(
+            {
+                "type": "folder",
+                "name": fp.name or str(fp),
+                "path": str(fp),
+                "subtitle": "Opened in Windows File Explorer",
+            }
+        )
     return cards
 
 
@@ -533,7 +554,7 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
 
         result = _execute_direct_tool(tname, targs)
         last_tool_result = result
-        attachments.extend(_extract_attachments(result))
+        attachments.extend(_extract_attachments(result, tname))
         chat["llm_messages"].append(
             {"role": "tool", "tool_call_id": call.id, "content": result[:2200]}
         )
@@ -689,7 +710,7 @@ def post_chat(req: ChatRequest) -> dict[str, Any]:
                 "engine": ACTIVE_ENGINE,
             }
 
-        atts = _extract_attachments(direct_reply or "")
+        atts = _extract_attachments(direct_reply or "", "get_system_report" if req.message.strip().lower() in ("/system", "/health", "/storage") else "")
         chat["ui_messages"].append({"role": "assistant", "content": direct_reply, "time": now_str, "attachments": atts})
         _save_chats(CHATS)
         if req.speak and direct_reply:
@@ -807,3 +828,81 @@ def get_screenshot(filename: str) -> FileResponse:
     if SCREENSHOTS_DIR.resolve() not in target.parents or not target.is_file():
         raise HTTPException(status_code=404, detail="Screenshot not found.")
     return FileResponse(target, media_type="image/png")
+
+
+class PathRequest(BaseModel):
+    path: str
+
+
+class MemoryNoteRequest(BaseModel):
+    note: str = Field(..., min_length=2, max_length=400)
+
+
+@app.get("/api/files")
+def api_browse_files(location: str = "desktop", q: str = "") -> dict[str, Any]:
+    roots = {
+        "desktop": Path.home() / "Desktop",
+        "downloads": Path.home() / "Downloads",
+        "documents": Path.home() / "Documents",
+        "screenshots": SCREENSHOTS_DIR,
+        "portfolio": Path.home() / "Cybersecurity-Portfolio",
+    }
+    key = location.strip().lower()
+    if key not in roots:
+        raise HTTPException(status_code=400, detail="Unsupported folder location.")
+    target_dir = roots[key]
+    if not target_dir.is_dir():
+        return {"location": key, "path": str(target_dir), "items": []}
+
+    q_low = q.strip().lower()
+    items: list[dict[str, Any]] = []
+    for entry in sorted(target_dir.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
+        if entry.name.startswith("~$") or entry.name.lower() in {"desktop.ini", "thumbs.db"}:
+            continue
+        if q_low and q_low not in entry.name.lower():
+            continue
+        try:
+            st = entry.stat()
+            size_bytes = 0 if entry.is_dir() else st.st_size
+        except OSError:
+            size_bytes = 0
+        items.append(
+            {
+                "name": entry.name,
+                "path": str(entry),
+                "is_dir": entry.is_dir(),
+                "ext": "" if entry.is_dir() else entry.suffix.lower(),
+                "size_bytes": size_bytes,
+            }
+        )
+        if len(items) >= 80:
+            break
+    return {"location": key, "path": str(target_dir), "items": items}
+
+
+@app.post("/api/open-path")
+def api_open_path(req: PathRequest) -> dict[str, str]:
+    return {"message": str(run_tool("open_folder", {"path": req.path}))}
+
+
+@app.get("/api/memory")
+def api_list_memory() -> dict[str, Any]:
+    from modules.memory import _load_entries
+
+    return {"items": _load_entries()}
+
+
+@app.post("/api/memory")
+def api_add_memory(req: MemoryNoteRequest) -> dict[str, Any]:
+    from modules.memory import _load_entries, remember_note
+
+    msg = remember_note(req.note)
+    return {"message": msg, "items": _load_entries()}
+
+
+@app.delete("/api/memory/{item_ref}")
+def api_delete_memory(item_ref: str) -> dict[str, Any]:
+    from modules.memory import _load_entries, forget_note
+
+    msg = forget_note(item_ref)
+    return {"message": msg, "items": _load_entries()}

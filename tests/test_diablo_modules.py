@@ -251,5 +251,18 @@ def test_desktop_ui_server_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyP
     trav = client.get("/api/screenshots/..%2Fagent.py")
     assert trav.status_code == 404
 
+    # Files browser endpoint works and blocks unsupported locations
+    files_res = client.get("/api/files?location=desktop")
+    assert files_res.status_code == 200
+    assert "items" in files_res.json()
+    bad_loc = client.get("/api/files?location=system32")
+    assert bad_loc.status_code == 400
+
+    # Inline telemetry widget attached on /system slash command
+    sys_res = client.post("/api/chat", json={"message": "/system", "mode": "diablo", "speak": False})
+    assert sys_res.status_code == 200
+    atts = sys_res.json().get("attachments") or []
+    assert any(a["type"] == "telemetry" for a in atts)
+
 
 

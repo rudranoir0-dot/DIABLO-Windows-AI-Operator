@@ -1,43 +1,57 @@
 "use strict";
 
 const state = {
+  view: "chat",
   chatId: null,
   mode: "diablo",
   busy: false,
-  handsFree: false,
+  allChats: [],
+  fileLocation: "desktop",
   isRecording: false,
   micPollTimer: null,
-  allChats: [],
 };
 
 const els = {
+  newChatIconBtn: document.getElementById("newChatIconBtn"),
+  miniTelemetry: document.getElementById("miniTelemetry"),
+  miniCpu: document.getElementById("miniCpu"),
+  miniRam: document.getElementById("miniRam"),
+  miniDisk: document.getElementById("miniDisk"),
+  sidebarModelTag: document.getElementById("sidebarModelTag"),
+  chatHeaderTitle: document.getElementById("chatHeaderTitle"),
+  liveDot: document.getElementById("liveDot"),
+  liveStatus: document.getElementById("liveStatus"),
+  modeSelect: document.getElementById("modeSelect"),
+  stopSpeakBtn: document.getElementById("stopSpeakBtn"),
+  headerMicBtn: document.getElementById("headerMicBtn"),
+  headerVisionBtn: document.getElementById("headerVisionBtn"),
+  homeHero: document.getElementById("homeHero"),
   chatFeed: document.getElementById("chatFeed"),
   chatForm: document.getElementById("chatForm"),
   chatInput: document.getElementById("chatInput"),
-  sendBtn: document.getElementById("sendBtn"),
   micBtn: document.getElementById("micBtn"),
-  newChatBtn: document.getElementById("newChatBtn"),
-  recentChats: document.getElementById("recentChats"),
-  chatSearch: document.getElementById("chatSearch"),
-  clearChatsBtn: document.getElementById("clearChatsBtn"),
-  sidebarModelTag: document.getElementById("sidebarModelTag"),
-  liveDot: document.getElementById("liveDot"),
-  liveStatusText: document.getElementById("liveStatusText"),
-  ringCpu: document.getElementById("ringCpu"),
-  ringRam: document.getElementById("ringRam"),
-  ringDisk: document.getElementById("ringDisk"),
-  valCpu: document.getElementById("valCpu"),
-  valRam: document.getElementById("valRam"),
-  valDisk: document.getElementById("valDisk"),
-  ttsToggle: document.getElementById("ttsToggle"),
+  sendBtn: document.getElementById("sendBtn"),
+  historySearch: document.getElementById("historySearch"),
+  historyList: document.getElementById("historyList"),
+  historyNewBtn: document.getElementById("historyNewBtn"),
+  historyClearBtn: document.getElementById("historyClearBtn"),
+  filesPathSub: document.getElementById("filesPathSub"),
+  filesSearch: document.getElementById("filesSearch"),
+  filesGrid: document.getElementById("filesGrid"),
+  filesOpenExplorerBtn: document.getElementById("filesOpenExplorerBtn"),
+  filesPreviewOrgBtn: document.getElementById("filesPreviewOrgBtn"),
+  themeSelect: document.getElementById("themeSelect"),
   voiceSelect: document.getElementById("voiceSelect"),
-  stopSpeechBtn: document.getElementById("stopSpeechBtn"),
-  headerVisionBtn: document.getElementById("headerVisionBtn"),
-  headerBriefBtn: document.getElementById("headerBriefBtn"),
-  composerSeeBtn: document.getElementById("composerSeeBtn"),
-  panelVoiceBtn: document.getElementById("panelVoiceBtn"),
-  panelBriefBtn: document.getElementById("panelBriefBtn"),
-  handsFreeBtn: document.getElementById("handsFreeBtn"),
+  ttsToggle: document.getElementById("ttsToggle"),
+  memoryForm: document.getElementById("memoryForm"),
+  memoryInput: document.getElementById("memoryInput"),
+  memoryList: document.getElementById("memoryList"),
+  voiceOverlay: document.getElementById("voiceOverlay"),
+  voiceOrb: document.getElementById("voiceOrb"),
+  voiceOverlayTitle: document.getElementById("voiceOverlayTitle"),
+  voiceOverlaySub: document.getElementById("voiceOverlaySub"),
+  voiceStopBtn: document.getElementById("voiceStopBtn"),
+  voiceCloseBtn: document.getElementById("voiceCloseBtn"),
 };
 
 function el(tag, cls, text) {
@@ -47,92 +61,111 @@ function el(tag, cls, text) {
   return n;
 }
 
-function diabloAvatarNode() {
-  const orb = el("div", "diablo-orb sm");
-  orb.innerHTML =
-    '<svg viewBox="0 0 36 36" width="20" height="20"><path d="M8 7 L14 14 L22 14 L28 7 L27 21 C27 27 22 30 18 30 C14 30 9 27 9 21 Z" fill="#C084FC"/><circle cx="14.5" cy="20" r="2.1" fill="#0B0914"/><circle cx="21.5" cy="20" r="2.1" fill="#0B0914"/></svg>';
-  return orb;
+function diabloAvatarSm() {
+  const d = el("div", "diablo-avatar sm");
+  d.innerHTML =
+    '<svg viewBox="0 0 36 36" width="18" height="18"><path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor"/><circle cx="14.5" cy="20" r="2" fill="var(--eye-fill)"/><circle cx="21.5" cy="20" r="2" fill="var(--eye-fill)"/></svg>';
+  return d;
 }
 
-function setStatus(text, listening = false) {
-  els.liveStatusText.textContent = text;
-  els.liveDot.className = listening ? "dot-cyan" : "dot-green";
+function switchView(viewName) {
+  state.view = viewName;
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${viewName}`));
+  if (viewName === "history") refreshChats();
+  if (viewName === "files") loadFiles();
+  if (viewName === "settings") loadMemory();
 }
 
-function scrollToBottom() {
-  els.chatFeed.scrollTop = els.chatFeed.scrollHeight;
+function setStatus(txt, active = false) {
+  els.liveStatus.textContent = txt;
+  els.liveDot.className = active ? "dot-cyan" : "dot-green";
 }
 
-function renderWelcome() {
+function showHero() {
+  els.homeHero.classList.remove("hidden");
+  els.chatFeed.classList.add("hidden");
   els.chatFeed.replaceChildren();
-  const row = el("div", "msg-row assistant");
-  row.appendChild(diabloAvatarNode());
+  els.chatHeaderTitle.textContent = "Diablo AI";
+}
 
-  const bubble = el("div", "bubble");
-  bubble.appendChild(
-    el("div", "", "Hail, Rudra.\nI'm Diablo — your personal Windows AI operator.\nWhat would you like me to do today?")
-  );
+function showFeed() {
+  els.homeHero.classList.add("hidden");
+  els.chatFeed.classList.remove("hidden");
+}
 
-  const chips = el("div", "quick-chips");
+function buildInlineTelemetry(t) {
+  const wrap = el("div", "inline-gauges");
+  const circ = 2 * Math.PI * 32;
   [
-    ["Check Files", "Check my downloads folder and show me the files"],
-    ["Check Security", "/secposture"],
-    ["See My Screen", "/see"],
-    ["Disk Layout", "/disks"],
-    ["My Projects", "/projects"],
-  ].forEach(([label, prompt]) => {
-    const b = el("button", "chip-btn", label);
-    b.type = "button";
-    b.addEventListener("click", () => sendMessage(prompt));
-    chips.appendChild(b);
+    ["CPU", t.cpu, "#818cf8"],
+    ["RAM", t.ram, "#22d3ee"],
+    ["Storage", t.storage, "#f59e0b"],
+  ].forEach(([lbl, pct, color]) => {
+    const item = el("div", "ig-item");
+    const offset = circ * (1 - Math.max(0, Math.min(100, pct)) / 100);
+    item.innerHTML = `<svg class="ig-svg" viewBox="0 0 80 80"><circle class="ig-track" cx="40" cy="40" r="32"/><circle class="ig-val" stroke="${color}" stroke-dashoffset="${offset}" cx="40" cy="40" r="32"/></svg>`;
+    const inner = el("div", "ig-lbl");
+    inner.appendChild(el("strong", "", `${pct}%`));
+    inner.appendChild(el("small", "", lbl));
+    item.appendChild(inner);
+    wrap.appendChild(item);
   });
-
-  bubble.appendChild(chips);
-  row.appendChild(bubble);
-  els.chatFeed.appendChild(row);
+  return wrap;
 }
 
 function appendMessage(role, content, timeStr, attachments = []) {
+  showFeed();
   const row = el("div", `msg-row ${role}`);
-  if (role === "assistant") {
-    row.appendChild(diabloAvatarNode());
-  } else {
-    row.appendChild(el("div", "avatar user-avatar", "R"));
-  }
+  row.appendChild(role === "assistant" ? diabloAvatarSm() : el("div", "user-dot", "R"));
 
   const bubble = el("div", "bubble");
   bubble.appendChild(el("div", "", content));
 
   (attachments || []).forEach((att) => {
-    if (att.type === "screenshot") {
+    if (att.type === "telemetry") {
+      bubble.appendChild(buildInlineTelemetry(att));
+    } else if (att.type === "folder") {
+      const card = el("div", "inline-folder-card");
+      const left = el("div", "ifc-left");
+      left.appendChild(el("span", "", "📁"));
+      const txt = el("div");
+      txt.appendChild(el("strong", "", att.name));
+      txt.appendChild(el("small", "", att.subtitle || att.path));
+      left.appendChild(txt);
+      card.appendChild(left);
+      const openBtn = el("button", "btn-ghost", "Open");
+      openBtn.type = "button";
+      openBtn.addEventListener("click", () => openPathInExplorer(att.path));
+      card.appendChild(openBtn);
+      bubble.appendChild(card);
+    } else if (att.type === "screenshot") {
       const card = el("div", "media-card");
       const img = document.createElement("img");
       img.src = att.url;
       img.alt = att.filename;
       card.appendChild(img);
-
       const foot = el("div", "media-card-foot");
       foot.appendChild(el("span", "", att.filename));
-      const openBtn = el("button", "", "Open Folder");
+      const openBtn = el("button", "btn-ghost", "Open Folder");
       openBtn.type = "button";
-      openBtn.addEventListener("click", () => sendMessage(`Open ${att.path} in File Explorer`));
+      openBtn.addEventListener("click", () => openPathInExplorer(att.path));
       foot.appendChild(openBtn);
       card.appendChild(foot);
       bubble.appendChild(card);
     }
   });
 
-  const t = el("div", "msg-time", role === "user" ? `${timeStr || ""}  ✓✓` : timeStr || "");
-  bubble.appendChild(t);
+  bubble.appendChild(el("div", "msg-time", role === "user" ? `${timeStr || ""} ✓✓` : timeStr || ""));
   row.appendChild(bubble);
   els.chatFeed.appendChild(row);
-  scrollToBottom();
-  return row;
+  els.chatFeed.scrollTop = els.chatFeed.scrollHeight;
 }
 
 function appendApprovalCard(approval) {
+  showFeed();
   const row = el("div", "msg-row assistant");
-  row.appendChild(diabloAvatarNode());
+  row.appendChild(diabloAvatarSm());
 
   const card = el("div", "approval-card");
   card.appendChild(el("div", "approval-title", `Permission Required: ${approval.label}`));
@@ -140,14 +173,14 @@ function appendApprovalCard(approval) {
 
   let phraseInput = null;
   if (approval.typed_phrase) {
-    card.appendChild(el("div", "", `Type '${approval.typed_phrase}' to confirm destructive merge:`));
+    card.appendChild(el("div", "", `Type '${approval.typed_phrase}' to confirm:`));
     phraseInput = el("input", "approval-phrase-input");
     phraseInput.placeholder = approval.typed_phrase;
     card.appendChild(phraseInput);
   }
 
   const actions = el("div", "approval-actions");
-  const approveBtn = el("button", "btn-approve", "Approve");
+  const approveBtn = el("button", "btn-primary", "Approve");
   const denyBtn = el("button", "btn-deny", "Deny");
   approveBtn.type = "button";
   denyBtn.type = "button";
@@ -155,7 +188,7 @@ function appendApprovalCard(approval) {
   async function decide(approved) {
     approveBtn.disabled = true;
     denyBtn.disabled = true;
-    setStatus(approved ? "Executing approved tool..." : "Cancelling...");
+    setStatus(approved ? "Executing approved tool..." : "Cancelling...", true);
     try {
       const res = await fetch("/api/approve", {
         method: "POST",
@@ -183,11 +216,12 @@ function appendApprovalCard(approval) {
   card.appendChild(actions);
   row.appendChild(card);
   els.chatFeed.appendChild(row);
-  scrollToBottom();
+  els.chatFeed.scrollTop = els.chatFeed.scrollHeight;
 }
 
 function handleServerReply(data) {
   if (data.chat_id) state.chatId = data.chat_id;
+  if (data.title) els.chatHeaderTitle.textContent = data.title;
   if (data.model) els.sidebarModelTag.textContent = `${data.engine || ""} · ${data.model}`;
   if (data.pending_approval) {
     appendApprovalCard(data.pending_approval);
@@ -196,7 +230,7 @@ function handleServerReply(data) {
   }
   if (data.reply) {
     appendMessage("assistant", data.reply, data.time, data.attachments || []);
-    if (els.ttsToggle.checked) els.stopSpeechBtn.classList.remove("hidden");
+    if (els.ttsToggle.checked) els.stopSpeakBtn.classList.remove("hidden");
   }
   refreshChats();
 }
@@ -204,6 +238,7 @@ function handleServerReply(data) {
 async function sendMessage(text) {
   const cleaned = (text || "").trim();
   if (!cleaned || state.busy) return;
+  switchView("chat");
   state.busy = true;
   els.sendBtn.disabled = true;
   els.chatInput.value = "";
@@ -235,162 +270,236 @@ async function sendMessage(text) {
   }
 }
 
-function resetMicUi() {
+// ==================== VOICE OVERLAY ENGINE ====================
+function closeVoiceOverlay() {
   state.isRecording = false;
   if (state.micPollTimer) {
     clearInterval(state.micPollTimer);
     state.micPollTimer = null;
   }
-  els.micBtn.classList.remove("listening");
-  els.chatInput.placeholder = "Ask me anything... (or type /disks, /see, /secaudit, /brief)";
+  els.voiceOverlay.classList.add("hidden");
+  const core = els.voiceOrb.querySelector(".vo-core");
+  if (core) core.style.transform = "scale(1)";
 }
 
-async function handleTranscribedResult(data) {
-  resetMicUi();
+async function finishVoiceData(data) {
+  closeVoiceOverlay();
   if (data.error) {
+    switchView("chat");
     appendMessage("assistant", `Microphone error: ${data.error}`, "");
-    state.handsFree = false;
-    els.handsFreeBtn.classList.remove("active");
-    els.handsFreeBtn.textContent = "Voice Loop";
-    setStatus("Online · Ready to assist");
     return;
   }
   const heard = (data.text || "").trim();
   if (heard) {
-    els.chatInput.value = heard;
     await sendMessage(heard);
-    if (state.handsFree) {
-      setTimeout(() => { if (state.handsFree && !state.busy) listenOnce(); }, 900);
-    }
   } else {
-    setStatus("No speech heard — tap mic and speak clearly");
-    state.handsFree = false;
-    els.handsFreeBtn.classList.remove("active");
-    els.handsFreeBtn.textContent = "Voice Loop";
+    setStatus("No speech detected — tap mic to try again");
   }
 }
 
-async function listenOnce() {
-  // If already recording, tapping the mic button again immediately finishes & transcribes!
-  if (state.isRecording) {
-    if (state.micPollTimer) {
-      clearInterval(state.micPollTimer);
-      state.micPollTimer = null;
-    }
-    setStatus("Transcribing voice...", true);
-    try {
-      const res = await fetch("/api/voice/finish", { method: "POST" });
-      const data = await res.json();
-      await handleTranscribedResult(data);
-    } catch (err) {
-      resetMicUi();
-      appendMessage("assistant", `Voice error: ${err.message}`, "");
-    }
-    return;
-  }
-
-  if (state.busy) return;
+async function startVoiceOverlay() {
+  if (state.busy || state.isRecording) return;
   await fetch("/api/voice/stop", { method: "POST" }).catch(() => {});
+
+  els.voiceOverlay.classList.remove("hidden");
+  els.voiceOverlayTitle.textContent = "Listening...";
+  els.voiceOverlaySub.textContent = "Speak naturally — pauses auto-send, or tap Stop below";
 
   try {
     const res = await fetch("/api/voice/start", { method: "POST" });
-    const startData = await res.json();
-    if (!res.ok) throw new Error(startData.detail || "Could not start microphone.");
-
+    const st = await res.json();
+    if (!res.ok) throw new Error(st.detail || "Mic error");
     state.isRecording = true;
-    els.micBtn.classList.add("listening");
-    els.chatInput.placeholder = "Listening... speak now (pause or tap red mic to send)";
-    setStatus("Listening... speak now (tap mic to stop)", true);
 
     state.micPollTimer = setInterval(async () => {
       try {
-        const stRes = await fetch("/api/voice/status");
-        const st = await stRes.json();
-        if (st.done) {
-          await handleTranscribedResult(st);
-        } else if (!st.recording) {
-          setStatus("Transcribing voice...", true);
+        const sRes = await fetch("/api/voice/status");
+        const cur = await sRes.json();
+        const core = els.voiceOrb.querySelector(".vo-core");
+        if (core) core.style.transform = `scale(${1 + Math.min(0.28, (cur.level || 0) * 0.4)})`;
+        if (cur.done) {
+          await finishVoiceData(cur);
+        } else if (!cur.recording) {
+          els.voiceOverlayTitle.textContent = "Transcribing...";
+          els.voiceOverlaySub.textContent = "Converting your voice via Groq Whisper...";
         }
       } catch {
-        resetMicUi();
+        closeVoiceOverlay();
       }
-    }, 250);
+    }, 220);
   } catch (err) {
-    resetMicUi();
+    closeVoiceOverlay();
     appendMessage("assistant", `Voice error: ${err.message}`, "");
   }
 }
 
-function updateRing(circle, labelEl, pct) {
-  const circ = 2 * Math.PI * 32;
-  const clamped = Math.max(0, Math.min(100, pct || 0));
-  circle.style.strokeDashoffset = String(circ * (1 - clamped / 100));
-  labelEl.textContent = `${clamped}%`;
-}
-
-async function pollTelemetry() {
-  try {
-    const res = await fetch("/api/telemetry");
-    const d = await res.json();
-    updateRing(els.ringCpu, els.valCpu, d.cpu_percent);
-    updateRing(els.ringRam, els.valRam, d.ram_percent);
-    updateRing(els.ringDisk, els.valDisk, d.storage_percent);
-    if (d.model) els.sidebarModelTag.textContent = `${d.engine} · ${d.model}`;
-  } catch {}
-}
-
-function renderRecentChats() {
-  const q = els.chatSearch.value.trim().toLowerCase();
-  els.recentChats.replaceChildren();
-  const list = state.allChats.filter((c) => !q || c.title.toLowerCase().includes(q));
-  if (!list.length) {
-    els.recentChats.appendChild(el("div", "recent-time", "No saved chats yet"));
+async function stopVoiceOverlayNow() {
+  if (!state.isRecording) {
+    closeVoiceOverlay();
     return;
   }
-  list.slice(0, 12).forEach((c) => {
-    const btn = el("button", `recent-item${c.id === state.chatId ? " active" : ""}`);
-    btn.type = "button";
-    btn.appendChild(el("span", "recent-title", c.title));
-    btn.appendChild(el("span", "recent-time", c.updated_at || ""));
-    btn.addEventListener("click", () => loadChat(c.id));
-    els.recentChats.appendChild(btn);
-  });
+  if (state.micPollTimer) {
+    clearInterval(state.micPollTimer);
+    state.micPollTimer = null;
+  }
+  els.voiceOverlayTitle.textContent = "Transcribing...";
+  els.voiceOverlaySub.textContent = "Sending audio to Whisper...";
+  try {
+    const res = await fetch("/api/voice/finish", { method: "POST" });
+    const data = await res.json();
+    await finishVoiceData(data);
+  } catch {
+    closeVoiceOverlay();
+  }
+}
+
+// ==================== HISTORY, FILES, MEMORY, TELEMETRY ====================
+async function pollTelemetry() {
+  try {
+    const d = await (await fetch("/api/telemetry")).json();
+    els.miniCpu.textContent = `${d.cpu_percent}%`;
+    els.miniRam.textContent = `${d.ram_percent}%`;
+    els.miniDisk.textContent = `${d.storage_percent}%`;
+    if (d.model) els.sidebarModelTag.textContent = `${d.engine} · ${d.model}`;
+  } catch {}
 }
 
 async function refreshChats() {
   try {
     state.allChats = await (await fetch("/api/chats")).json();
-    renderRecentChats();
+    renderHistory();
   } catch {}
+}
+
+function renderHistory() {
+  const q = (els.historySearch.value || "").trim().toLowerCase();
+  els.historyList.replaceChildren();
+  const filtered = state.allChats.filter((c) => !q || c.title.toLowerCase().includes(q));
+  if (!filtered.length) {
+    els.historyList.appendChild(el("div", "vh-sub", "No saved conversations yet."));
+    return;
+  }
+  filtered.forEach((c) => {
+    const btn = el("button", "hist-row");
+    btn.type = "button";
+    const left = el("div");
+    left.appendChild(el("strong", "", c.title));
+    left.appendChild(el("small", "", ` · ${c.count} message(s)`));
+    btn.appendChild(left);
+    btn.appendChild(el("small", "", c.updated_at || ""));
+    btn.addEventListener("click", () => loadChat(c.id));
+    els.historyList.appendChild(btn);
+  });
 }
 
 async function loadChat(chatId) {
   try {
     const c = await (await fetch(`/api/chats/${encodeURIComponent(chatId)}`)).json();
     state.chatId = c.id;
+    switchView("chat");
+    els.chatHeaderTitle.textContent = c.title || "Diablo AI";
     els.chatFeed.replaceChildren();
-    if (!c.messages.length) renderWelcome();
+    if (!c.messages.length) showHero();
     else c.messages.forEach((m) => appendMessage(m.role, m.content, m.time, m.attachments || []));
-    renderRecentChats();
   } catch {}
 }
 
-// Event bindings
-els.chatForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  sendMessage(els.chatInput.value);
+async function openPathInExplorer(pathStr) {
+  await fetch("/api/open-path", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: pathStr }),
+  });
+}
+
+function formatSize(bytes) {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function loadFiles() {
+  const q = (els.filesSearch.value || "").trim();
+  try {
+    const data = await (await fetch(`/api/files?location=${encodeURIComponent(state.fileLocation)}&q=${encodeURIComponent(q)}`)).json();
+    els.filesPathSub.textContent = data.path;
+    els.filesGrid.replaceChildren();
+    if (!data.items.length) {
+      els.filesGrid.appendChild(el("div", "vh-sub", "No matching files in this folder."));
+      return;
+    }
+    data.items.forEach((item) => {
+      const tile = el("button", "file-tile");
+      tile.type = "button";
+      const icon = item.is_dir ? "📁" : item.ext === ".pdf" ? "📕" : [".png", ".jpg", ".jpeg"].includes(item.ext) ? "🖼️" : item.ext === ".zip" ? "🗜️" : "📄";
+      tile.appendChild(el("span", "ft-ic", icon));
+      tile.appendChild(el("span", "ft-name", item.name));
+      tile.appendChild(el("small", "", item.is_dir ? "Folder" : formatSize(item.size_bytes)));
+      tile.addEventListener("click", () => openPathInExplorer(item.path));
+      els.filesGrid.appendChild(tile);
+    });
+  } catch {}
+}
+
+async function loadMemory() {
+  try {
+    const data = await (await fetch("/api/memory")).json();
+    renderMemoryList(data.items || []);
+  } catch {}
+}
+
+function renderMemoryList(items) {
+  els.memoryList.replaceChildren();
+  if (!items.length) {
+    els.memoryList.appendChild(el("div", "vh-sub", "No saved notes yet."));
+    return;
+  }
+  items.forEach((item, idx) => {
+    const row = el("div", "mem-item");
+    row.appendChild(el("span", "", item.note));
+    const del = el("button", "btn-ghost", "Remove");
+    del.type = "button";
+    del.addEventListener("click", async () => {
+      const res = await (await fetch(`/api/memory/${idx + 1}`, { method: "DELETE" })).json();
+      renderMemoryList(res.items || []);
+    });
+    row.appendChild(del);
+    els.memoryList.appendChild(row);
+  });
+}
+
+// ==================== EVENT BINDINGS ====================
+document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
+document.querySelectorAll(".hero-tile, .tool-card").forEach((b) => b.addEventListener("click", () => sendMessage(b.dataset.prompt)));
+document.querySelectorAll("[data-run-wf]").forEach((b) => b.addEventListener("click", () => sendMessage(b.dataset.runWf)));
+
+els.chatForm.addEventListener("submit", (e) => { e.preventDefault(); sendMessage(els.chatInput.value); });
+els.newChatIconBtn.addEventListener("click", () => { state.chatId = null; switchView("chat"); showHero(); });
+els.historyNewBtn.addEventListener("click", () => { state.chatId = null; switchView("chat"); showHero(); });
+els.historyClearBtn.addEventListener("click", async () => { await fetch("/api/chats", { method: "DELETE" }); state.chatId = null; state.allChats = []; renderHistory(); showHero(); });
+els.historySearch.addEventListener("input", renderHistory);
+
+els.miniTelemetry.addEventListener("click", () => sendMessage("/system"));
+els.headerVisionBtn.addEventListener("click", () => sendMessage("/see"));
+els.headerMicBtn.addEventListener("click", startVoiceOverlay);
+els.micBtn.addEventListener("click", startVoiceOverlay);
+els.voiceStopBtn.addEventListener("click", stopVoiceOverlayNow);
+els.voiceCloseBtn.addEventListener("click", async () => {
+  if (state.isRecording) await fetch("/api/voice/finish", { method: "POST" }).catch(() => {});
+  closeVoiceOverlay();
 });
 
-els.micBtn.addEventListener("click", listenOnce);
-els.panelVoiceBtn.addEventListener("click", listenOnce);
-els.headerVisionBtn.addEventListener("click", () => sendMessage("/see"));
-els.composerSeeBtn.addEventListener("click", () => sendMessage("/see"));
-els.headerBriefBtn.addEventListener("click", () => sendMessage("/brief"));
-els.panelBriefBtn.addEventListener("click", () => sendMessage("/brief"));
-
-els.stopSpeechBtn.addEventListener("click", async () => {
+els.stopSpeakBtn.addEventListener("click", async () => {
   await fetch("/api/voice/stop", { method: "POST" }).catch(() => {});
-  els.stopSpeechBtn.classList.add("hidden");
+  els.stopSpeakBtn.classList.add("hidden");
+});
+
+els.modeSelect.addEventListener("change", () => { state.mode = els.modeSelect.value; });
+
+els.themeSelect.addEventListener("change", () => {
+  document.documentElement.setAttribute("data-theme", els.themeSelect.value);
+  localStorage.setItem("diablo_theme", els.themeSelect.value);
 });
 
 els.voiceSelect.addEventListener("change", async () => {
@@ -401,59 +510,36 @@ els.voiceSelect.addEventListener("change", async () => {
   });
 });
 
-els.handsFreeBtn.addEventListener("click", () => {
-  state.handsFree = !state.handsFree;
-  els.handsFreeBtn.classList.toggle("active", state.handsFree);
-  els.handsFreeBtn.textContent = state.handsFree ? "Stop Loop" : "Voice Loop";
-  if (state.handsFree) listenOnce();
-});
-
-els.newChatBtn.addEventListener("click", () => {
-  state.chatId = null;
-  renderWelcome();
-  renderRecentChats();
-});
-
-els.clearChatsBtn.addEventListener("click", async () => {
-  await fetch("/api/chats", { method: "DELETE" });
-  state.chatId = null;
-  state.allChats = [];
-  renderWelcome();
-  renderRecentChats();
-});
-
-els.chatSearch.addEventListener("input", renderRecentChats);
-
-document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-    e.preventDefault();
-    els.chatSearch.focus();
-  }
-});
-
-document.querySelectorAll(".mode-item").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    state.mode = btn.dataset.mode;
-    document.querySelectorAll(".mode-item").forEach((b) => b.classList.toggle("active", b === btn));
-    setStatus(`Mode: ${btn.textContent.trim()}`);
+document.querySelectorAll(".loc-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    state.fileLocation = b.dataset.loc;
+    document.querySelectorAll(".loc-btn").forEach((x) => x.classList.toggle("active", x === b));
+    loadFiles();
   });
 });
+els.filesSearch.addEventListener("input", loadFiles);
+els.filesOpenExplorerBtn.addEventListener("click", () => openPathInExplorer(state.fileLocation));
+els.filesPreviewOrgBtn.addEventListener("click", () => sendMessage(`/preview ${state.fileLocation === "screenshots" || state.fileLocation === "portfolio" ? "desktop" : state.fileLocation}`));
 
-document.querySelectorAll(".nav-item").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b === btn));
-    if (btn.dataset.quick) sendMessage(btn.dataset.quick);
-  });
-});
-
-document.querySelectorAll(".tile-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    if (btn.dataset.prompt) sendMessage(btn.dataset.prompt);
-  });
+els.memoryForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const note = els.memoryInput.value.trim();
+  if (note.length < 2) return;
+  const res = await (await fetch("/api/memory", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note }),
+  })).json();
+  els.memoryInput.value = "";
+  renderMemoryList(res.items || []);
 });
 
 // Boot
-renderWelcome();
+const savedTheme = localStorage.getItem("diablo_theme") || "black-glass";
+document.documentElement.setAttribute("data-theme", savedTheme);
+els.themeSelect.value = savedTheme;
+
+showHero();
 refreshChats();
 pollTelemetry();
 setInterval(pollTelemetry, 3000);
