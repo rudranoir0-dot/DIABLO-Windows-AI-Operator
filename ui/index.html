@@ -1,442 +1,593 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="black-glass">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Diablo AI — Personal Windows Operator</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230b0b10'/%3E%3Cpath d='M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z' fill='%23f8fafc'/%3E%3Cpath d='M13 19 L16.5 20.8 L13.5 22 Z M23 19 L19.5 20.8 L22.5 22 Z' fill='%230b0b10'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/ui/styles.css?v=4" />
+  <title>DIABLO — Windows System Operator</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%231c1c1e'/%3E%3Cpath d='M9 9 L14 14.5 L22 14.5 L27 9 L26 21 C26 26.5 22 29.5 18 29.5 C14 29.5 10 26.5 10 21 Z' fill='%23f5f5f7'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/ui/styles.css?v=5" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- ==================== LEFT NAVIGATION SIDEBAR ==================== -->
-    <aside class="sidebar">
-      <div class="brand-card">
-        <div class="diablo-avatar lg" aria-hidden="true">
-          <svg viewBox="0 0 36 36" width="24" height="24">
-            <path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor" />
-            <path d="M13 19 L16.5 20.8 L13.5 22 Z M23 19 L19.5 20.8 L22.5 22 Z" fill="var(--eye-fill)" />
+    <!-- ==================== SIDEBAR NAVIGATION ==================== -->
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="18" height="18">
+            <path d="M8 7 L14 14 L22 14 L28 7 L27 21 C27 27 22.5 30 18 30 C13.5 30 9 27 9 21 Z" fill="currentColor" />
+            <circle cx="14.5" cy="20" r="1.8" fill="var(--surface-sidebar)" />
+            <circle cx="21.5" cy="20" r="1.8" fill="var(--surface-sidebar)" />
           </svg>
         </div>
-        <div class="brand-meta">
-          <strong>Diablo AI</strong>
-          <span class="online-pill"><span class="dot-green"></span> Online</span>
+        <div class="brand-copy">
+          <span class="brand-name">DIABLO</span>
+          <span class="brand-sub" id="sidebarHostTag">Windows Operator</span>
         </div>
-        <button id="newChatIconBtn" class="mini-ic-btn" title="New Chat" type="button">+</button>
       </div>
 
-      <nav class="nav-list" aria-label="Workspace views">
-        <button class="nav-btn active" data-view="chat" type="button">
-          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span>Chat</span>
-        </button>
-        <button class="nav-btn" data-view="history" type="button">
-          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-          <span>History</span>
-        </button>
-        <button class="nav-btn" data-view="tools" type="button">
-          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          <span>Tools</span>
-        </button>
-        <button class="nav-btn" data-view="files" type="button">
-          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          <span>Files</span>
-        </button>
-        <button class="nav-btn" data-view="automations" type="button">
-          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span>Automations</span>
-        </button>
-        <button class="nav-btn" data-view="settings" type="button">
-          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
-          <span>Settings</span>
-        </button>
+      <nav class="nav-groups">
+        <div class="nav-group" role="list">
+          <button class="nav-item active" data-view="overview" type="button" aria-current="page">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+            <span>Overview</span>
+          </button>
+          <button class="nav-item" data-view="security" type="button">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Security Centre</span>
+          </button>
+          <button class="nav-item" data-view="system" type="button">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span>System Monitor</span>
+          </button>
+          <button class="nav-item" data-view="files" type="button">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span>File Intelligence</span>
+          </button>
+          <button class="nav-item" data-view="apps" type="button">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span>Applications</span>
+          </button>
+          <button class="nav-item" data-view="disks" type="button">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+            <span>Disk Management</span>
+          </button>
+          <button class="nav-item" data-view="screen" type="button">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span>Screen Control</span>
+          </button>
+        </div>
+
+        <div class="nav-divider" role="separator"></div>
+
+        <div class="nav-group" role="list">
+          <button class="nav-item" data-view="assistant" type="button">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>AI Assistant</span>
+          </button>
+          <button class="nav-item" data-view="settings" type="button">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+            <span>Settings</span>
+          </button>
+        </div>
       </nav>
 
-      <div class="sidebar-bottom">
-        <button class="mini-telemetry" id="miniTelemetry" title="Click for full system report" type="button">
-          <div class="mini-tel-row">
-            <span>CPU <strong id="miniCpu">--%</strong></span>
-            <span>RAM <strong id="miniRam">--%</strong></span>
-            <span>Disk <strong id="miniDisk">--%</strong></span>
-          </div>
-        </button>
-
-        <div class="os-pill">
-          <svg class="os-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3V3zm9.5 0H21v8.5h-8.5V3zM3 12.5h8.5V21H3v-8.5zm9.5 0H21V21h-8.5v-8.5z"/></svg>
-          <div class="os-meta">
-            <strong>Connected to Windows</strong>
-            <small id="sidebarModelTag">Loading AI...</small>
+      <div class="sidebar-footer">
+        <div class="engine-status">
+          <span class="status-dot ok" id="sidebarDot" aria-hidden="true"></span>
+          <div class="engine-meta">
+            <span class="engine-title" id="sidebarOsTag">Connected</span>
+            <span class="engine-sub" id="sidebarModelTag">Loading model...</span>
           </div>
         </div>
       </div>
     </aside>
 
-    <!-- ==================== MAIN FOCUSED WORKSPACE ==================== -->
-    <main class="workspace">
-      <!-- VIEW 1: CHAT / HOME -->
-      <section id="view-chat" class="view active">
-        <header class="view-header">
-          <div class="vh-left">
-            <div class="diablo-avatar sm" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="17" height="17">
-                <path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor" />
-                <circle cx="14.5" cy="20" r="2" fill="var(--eye-fill)" />
-                <circle cx="21.5" cy="20" r="2" fill="var(--eye-fill)" />
-              </svg>
-            </div>
-            <div class="vh-title-wrap">
-              <h1 id="chatHeaderTitle">Diablo AI</h1>
-              <div class="vh-sub"><span id="liveDot" class="dot-green"></span> <span id="liveStatus">Online &middot; Ready to assist</span></div>
-            </div>
-          </div>
+    <!-- ==================== MAIN CONTENT WORKSPACE ==================== -->
+    <main class="main-stage">
 
-          <div class="vh-actions">
-            <select id="modeSelect" class="glass-select" title="AI Mode">
-              <option value="diablo">Mode: Diablo AI</option>
-              <option value="security">Mode: Security</option>
-              <option value="coding">Mode: Coding</option>
-              <option value="creative">Mode: Creative</option>
-              <option value="god">Mode: God Mode</option>
-            </select>
-            <button id="headerTtsBtn" class="glass-ic-btn active" title="Spoken replies ON (click to mute)" type="button" aria-label="Toggle spoken replies">
-              <svg class="ic-speaker-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-              <svg class="ic-speaker-off hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
-            </button>
-            <button id="headerMicBtn" class="glass-ic-btn" title="Voice Mode" type="button" aria-label="Voice Mode">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
-            </button>
-            <button id="headerVisionBtn" class="glass-ic-btn" title="Look at my screen" type="button" aria-label="Look at my screen">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-          </div>
-        </header>
-
-        <!-- Empty Home Hero (hides once conversation starts) -->
-        <div id="homeHero" class="home-hero">
-          <div class="diablo-avatar xl" aria-hidden="true">
-            <svg viewBox="0 0 36 36" width="40" height="40">
-              <path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor" />
-              <path d="M13 19 L16.5 20.8 L13.5 22 Z M23 19 L19.5 20.8 L22.5 22 Z" fill="var(--eye-fill)" />
-            </svg>
-          </div>
-          <h2>Diablo AI</h2>
-          <p class="hero-sub">Your Personal Windows AI Operator</p>
-          <p class="hero-prompt">What would you like to do today, Rudra?</p>
-
-          <div class="hero-tiles">
-            <button class="hero-tile" data-prompt="/system" type="button">
-              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-              <strong>System Check</strong>
-            </button>
-            <button class="hero-tile" data-prompt="/see" type="button">
-              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-              <strong>See Screen</strong>
-            </button>
-            <button class="hero-tile" data-prompt="/secposture" type="button">
-              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <strong>Security</strong>
-            </button>
-            <button class="hero-tile" data-prompt="/disks" type="button">
-              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-              <strong>Disks</strong>
-            </button>
-            <button class="hero-tile" data-prompt="/projects" type="button">
-              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-              <strong>Projects</strong>
-            </button>
-          </div>
-        </div>
-
-        <!-- Active Chat Thread -->
-        <div id="chatFeed" class="chat-feed hidden" aria-live="polite"></div>
-
-        <!-- Bottom Composer -->
-        <footer class="composer-wrap">
-          <form id="chatForm" class="composer-bar">
-            <button id="micBtn" class="composer-mic" type="button" title="Speak to Diablo (Groq Whisper)" aria-label="Speak to Diablo">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="9" y="2" width="6" height="12" rx="3" />
-                <path d="M5 10a7 7 0 0 0 14 0" />
-                <line x1="12" y1="17" x2="12" y2="22" />
-              </svg>
-            </button>
-            <input id="chatInput" type="text" placeholder="Message Diablo... (or click mic to talk)" autocomplete="off" />
-            <button id="sendBtn" class="composer-send" type="submit" title="Send" disabled aria-label="Send message">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
-              </svg>
-            </button>
-          </form>
-        </footer>
-      </section>
-
-      <!-- VIEW 2: HISTORY -->
-      <section id="view-history" class="view">
-        <header class="view-header">
+      <!-- 1. OVERVIEW -->
+      <section id="view-overview" class="view active" aria-labelledby="title-overview">
+        <header class="view-bar">
           <div>
-            <h1>Conversations</h1>
-            <div class="vh-sub">Search and resume previous Diablo sessions</div>
+            <h1 id="title-overview">Overview</h1>
+            <p class="view-sub" id="overviewSubtitle">Live Windows host telemetry and quick operations</p>
           </div>
-          <div class="vh-actions">
-            <button id="historyNewBtn" class="btn-primary" type="button">+ New Chat</button>
-            <button id="historyClearBtn" class="btn-ghost" type="button">Clear All</button>
+          <div class="bar-actions">
+            <button id="ovMorningBriefBtn" class="btn-secondary" type="button">Morning Brief</button>
+            <button id="ovAskAiBtn" class="btn-primary" type="button">Open AI Assistant</button>
           </div>
         </header>
-        <div class="view-body">
-          <input id="historySearch" class="search-input" type="text" placeholder="Search conversations..." />
-          <div id="historyList" class="history-list"></div>
+
+        <div class="view-scroll">
+          <div class="metric-strip" aria-label="Live system metrics">
+            <div class="metric-cell">
+              <div class="metric-head"><span>CPU</span><span class="metric-val mono" id="ovCpu">--%</span></div>
+              <div class="meter"><div class="meter-fill" id="ovCpuBar" style="width:0%"></div></div>
+              <div class="metric-foot" id="ovUptime">Uptime --</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-head"><span>Memory</span><span class="metric-val mono" id="ovRam">--%</span></div>
+              <div class="meter"><div class="meter-fill" id="ovRamBar" style="width:0%"></div></div>
+              <div class="metric-foot mono" id="ovRamDetail">-- / -- GB</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-head"><span>Storage (C:)</span><span class="metric-val mono" id="ovDisk">--%</span></div>
+              <div class="meter"><div class="meter-fill" id="ovDiskBar" style="width:0%"></div></div>
+              <div class="metric-foot mono" id="ovDiskDetail">-- GB free</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-head"><span>Network</span><span class="metric-val mono" id="ovNetRecv">-- MB</span></div>
+              <div class="metric-foot mono" id="ovNetSent">Sent -- MB since boot</div>
+              <div class="metric-foot" id="ovBattery">Power --</div>
+            </div>
+          </div>
+
+          <div class="section-grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Security Status</h2>
+                <button class="btn-text" data-jump="security" type="button">Open Security Centre</button>
+              </div>
+              <div id="ovSecuritySummary" class="panel-body-text">
+                <div class="skeleton-line"></div>
+                <div class="skeleton-line short"></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Recent Sessions</h2>
+                <button class="btn-text" data-jump="assistant" type="button">View All</button>
+              </div>
+              <div id="ovRecentChats" class="compact-list">
+                <div class="empty-note">Loading sessions...</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Direct Operations</h2>
+            </div>
+            <div class="action-rows">
+              <button class="action-row" data-jump="security" type="button">
+                <div><strong>Run Defensive Security Audit</strong><span>Inspect Defender, Firewall profiles, open ports, and startup keys</span></div>
+                <span class="row-chevron" aria-hidden="true">&rsaquo;</span>
+              </button>
+              <button class="action-row" data-jump="files" type="button">
+                <div><strong>Inspect &amp; Organize Folders</strong><span>Audit Desktop, Downloads, or Documents with reversible batch cleanup</span></div>
+                <span class="row-chevron" aria-hidden="true">&rsaquo;</span>
+              </button>
+              <button class="action-row" data-jump="disks" type="button">
+                <div><strong>Review Disk Partitions</strong><span>Inspect GPT/MBR layout with OS-partition safety locks</span></div>
+                <span class="row-chevron" aria-hidden="true">&rsaquo;</span>
+              </button>
+              <button class="action-row" data-jump="screen" type="button">
+                <div><strong>Screen Vision &amp; Capture</strong><span>Analyze what is open on screen or capture an approved PNG</span></div>
+                <span class="row-chevron" aria-hidden="true">&rsaquo;</span>
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
-      <!-- VIEW 3: TOOLS -->
-      <section id="view-tools" class="view">
-        <header class="view-header">
+      <!-- 2. SECURITY CENTRE -->
+      <section id="view-security" class="view" aria-labelledby="title-security">
+        <header class="view-bar">
           <div>
-            <h1>Tools</h1>
-            <div class="vh-sub">Quick actions to inspect, secure, and operate your PC</div>
+            <h1 id="title-security">Security Centre</h1>
+            <p class="view-sub">Read-only defensive host inspection and file integrity checks</p>
+          </div>
+          <div class="bar-actions">
+            <button id="secRefreshBtn" class="btn-secondary" type="button">Refresh</button>
+            <button id="secFullAuditBtn" class="btn-primary" type="button">Save Security Audit</button>
           </div>
         </header>
-        <div class="view-body">
-          <div class="tools-grid">
-            <button class="tool-card" data-prompt="/system" type="button">
-              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-              <strong>System Info</strong><small>Live CPU, RAM, OS &amp; uptime</small>
-            </button>
-            <button class="tool-card" data-prompt="/see" type="button">
-              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-              <strong>Screen Vision</strong><small>Read what's open on screen</small>
-            </button>
-            <button class="tool-card" data-prompt="/screenshot" type="button">
-              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              <strong>Take Screenshot</strong><small>Save PNG to logs/screenshots</small>
-            </button>
-            <button class="tool-card" data-prompt="/secposture" type="button">
-              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <strong>Security Posture</strong><small>Defender, Firewall &amp; UAC check</small>
-            </button>
-            <button class="tool-card" data-prompt="/ports" type="button">
-              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-              <strong>Listening Ports</strong><small>Map open TCP/UDP ports to PIDs</small>
-            </button>
-            <button class="tool-card" data-prompt="/startup" type="button">
-              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <strong>Startup Audit</strong><small>Check Run keys &amp; persistence</small>
-            </button>
-            <button class="tool-card" data-prompt="/disks" type="button">
-              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-              <strong>Disk &amp; Partitions</strong><small>View drives &amp; safe merge plans</small>
-            </button>
-            <button class="tool-card" data-prompt="/preview desktop" type="button">
-              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-              <strong>Organize Desktop</strong><small>Safe dry-run batch grouping</small>
-            </button>
-            <button class="tool-card" data-prompt="/projects" type="button">
-              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-              <strong>Code Projects</strong><small>Git status &amp; pytest runner</small>
-            </button>
+
+        <div class="view-scroll">
+          <div class="segmented" role="tablist" aria-label="Security views">
+            <button class="seg-btn active" data-sec-tab="posture" role="tab" aria-selected="true" type="button">Host Posture</button>
+            <button class="seg-btn" data-sec-tab="ports" role="tab" aria-selected="false" type="button">Listening Ports</button>
+            <button class="seg-btn" data-sec-tab="startup" role="tab" aria-selected="false" type="button">Startup Persistence</button>
+            <button class="seg-btn" data-sec-tab="hash" role="tab" aria-selected="false" type="button">File Hash Check</button>
+          </div>
+
+          <div id="secReportPanel" class="panel">
+            <div class="panel-head">
+              <h2 id="secPanelTitle">Windows Defender, Firewall &amp; UAC</h2>
+            </div>
+            <pre id="secOutput" class="code-output">Select Refresh to inspect host security posture.</pre>
+          </div>
+
+          <div id="secHashPanel" class="panel hidden">
+            <div class="panel-head">
+              <h2>Local File Hash &amp; VirusTotal Link</h2>
+            </div>
+            <form id="secHashForm" class="inline-form">
+              <input id="secHashInput" class="input" type="text" placeholder="Path inside Desktop, Downloads, or Documents (e.g. Downloads\installer.exe)" />
+              <button class="btn-primary" type="submit">Compute Hashes</button>
+            </form>
+            <pre id="secHashOutput" class="code-output muted">Computes MD5, SHA-1, and SHA-256 locally without uploading your file.</pre>
           </div>
         </div>
       </section>
 
-      <!-- VIEW 4: FILES BROWSER -->
-      <section id="view-files" class="view">
-        <header class="view-header">
-          <div class="vh-title-wrap">
-            <h1>Files</h1>
-            <div class="vh-sub" id="filesPathSub">Browse approved user folders safely</div>
+      <!-- 3. SYSTEM MONITOR -->
+      <section id="view-system" class="view" aria-labelledby="title-system">
+        <header class="view-bar">
+          <div>
+            <h1 id="title-system">System Monitor</h1>
+            <p class="view-sub">Live resource utilization, top processes, storage, and network adapters</p>
           </div>
-          <div class="vh-actions">
-            <button id="filesOpenExplorerBtn" class="btn-ghost" type="button">Open Explorer</button>
+          <div class="bar-actions">
+            <button id="sysRefreshBtn" class="btn-secondary" type="button">Refresh Now</button>
+          </div>
+        </header>
+
+        <div class="view-scroll">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Top Processes by Memory</h2>
+              <span class="badge neutral">Read-Only</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>PID</th><th>Process</th><th class="num">Memory</th><th>Status</th></tr>
+                </thead>
+                <tbody id="sysProcBody">
+                  <tr><td colspan="4" class="empty-cell">Loading processes...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="section-grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>Mounted Drives</h2></div>
+              <div id="sysDrivesList" class="compact-list"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Network Adapters</h2></div>
+              <div id="sysAdaptersList" class="compact-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. FILE INTELLIGENCE -->
+      <section id="view-files" class="view" aria-labelledby="title-files">
+        <header class="view-bar">
+          <div>
+            <h1 id="title-files">File Intelligence</h1>
+            <p class="view-sub mono" id="filesPathSub">Approved user directories</p>
+          </div>
+          <div class="bar-actions">
+            <button id="filesOpenExplorerBtn" class="btn-secondary" type="button">Reveal in Explorer</button>
             <button id="filesPreviewOrgBtn" class="btn-primary" type="button">Preview Organize</button>
           </div>
         </header>
-        <div class="files-layout">
-          <div class="files-sidebar" id="filesLocations">
-            <button class="loc-btn active" data-loc="desktop" type="button">
-              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-              <span>Desktop</span>
-            </button>
-            <button class="loc-btn" data-loc="downloads" type="button">
-              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Downloads</span>
-            </button>
-            <button class="loc-btn" data-loc="documents" type="button">
-              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              <span>Documents</span>
-            </button>
-            <button class="loc-btn" data-loc="screenshots" type="button">
-              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-              <span>Screenshots</span>
-            </button>
-            <button class="loc-btn" data-loc="portfolio" type="button">
-              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <span>Cyber Portfolio</span>
-            </button>
+
+        <div class="files-split">
+          <div class="files-nav" id="filesLocations">
+            <button class="sub-nav-btn active" data-loc="desktop" type="button">Desktop</button>
+            <button class="sub-nav-btn" data-loc="downloads" type="button">Downloads</button>
+            <button class="sub-nav-btn" data-loc="documents" type="button">Documents</button>
+            <button class="sub-nav-btn" data-loc="screenshots" type="button">Screenshots</button>
+            <button class="sub-nav-btn" data-loc="portfolio" type="button">Cyber Portfolio</button>
+            <div class="nav-divider"></div>
+            <button class="sub-nav-btn tool" data-file-op="audit" type="button">Folder Audit</button>
+            <button class="sub-nav-btn tool" data-file-op="large" type="button">Large Files (&gt;25 MB)</button>
+            <button class="sub-nav-btn tool" data-file-op="dups" type="button">Find Duplicates</button>
           </div>
-          <div class="files-main">
-            <input id="filesSearch" class="search-input" type="text" placeholder="Filter files in this folder..." />
+
+          <div class="files-content">
+            <div class="toolbar-row">
+              <input id="filesSearch" class="input" type="search" placeholder="Filter files in current folder..." aria-label="Filter files" />
+            </div>
+            <div id="filesReportBox" class="panel hidden">
+              <div class="panel-head">
+                <h2 id="filesReportTitle">Folder Analysis</h2>
+                <button id="filesReportClose" class="btn-text" type="button">Close</button>
+              </div>
+              <pre id="filesReportText" class="code-output"></pre>
+            </div>
             <div id="filesGrid" class="files-grid"></div>
           </div>
         </div>
       </section>
 
-      <!-- VIEW 5: AUTOMATIONS -->
-      <section id="view-automations" class="view">
-        <header class="view-header">
+      <!-- 5. APPLICATIONS -->
+      <section id="view-apps" class="view" aria-labelledby="title-apps">
+        <header class="view-bar">
           <div>
-            <h1>Automations</h1>
-            <div class="vh-sub">One-click multi-step operator workflows</div>
+            <h1 id="title-apps">Applications</h1>
+            <p class="view-sub">Manage visible desktop windows and launch installed Start Menu apps</p>
+          </div>
+          <div class="bar-actions">
+            <button id="appsRefreshBtn" class="btn-secondary" type="button">Refresh</button>
           </div>
         </header>
-        <div class="view-body auto-list">
-          <article class="workflow-card">
-            <div class="wf-head">
-              <div>
-                <strong>Morning Operator Brief</strong>
-                <small>Runs full telemetry + security check and saves a Markdown report</small>
-              </div>
-              <button class="btn-primary" data-run-wf="/brief" type="button">Run Now</button>
-            </div>
-            <div class="wf-steps">
-              <span class="wf-node">System Health</span>
-              <span class="wf-node">Disk Layout</span>
-              <span class="wf-node">Security Posture</span>
-              <span class="wf-node">Save Report</span>
-            </div>
-          </article>
 
-          <article class="workflow-card">
-            <div class="wf-head">
-              <div>
-                <strong>Defensive Security Audit</strong>
-                <small>Audits host defenses, exposed ports, and persistence entries</small>
-              </div>
-              <button class="btn-primary" data-run-wf="/secaudit" type="button">Run Now</button>
+        <div class="view-scroll">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Running Windows</h2>
+              <span class="badge neutral">Safe Close (Shell Protected)</span>
             </div>
-            <div class="wf-steps">
-              <span class="wf-node">Defender &amp; Firewall</span>
-              <span class="wf-node">Open Ports</span>
-              <span class="wf-node">Startup Keys</span>
-              <span class="wf-node">Save Audit</span>
+            <div id="runningAppsList" class="compact-list">
+              <div class="empty-note">Loading running windows...</div>
             </div>
-          </article>
+          </div>
 
-          <article class="workflow-card">
-            <div class="wf-head">
-              <div>
-                <strong>Safe Desktop Cleanup (Preview First)</strong>
-                <small>Groups loose top-level files by type with 1-click /undo safety</small>
-              </div>
-              <button class="btn-ghost" data-run-wf="/preview desktop" type="button">Preview</button>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Installed Applications</h2>
             </div>
-            <div class="wf-steps">
-              <span class="wf-node">Scan Loose Files</span>
-              <span class="wf-node">Classify by Type</span>
-              <span class="wf-node">User Approval</span>
-              <span class="wf-node">Save Undo Log</span>
+            <div class="toolbar-row">
+              <input id="appsSearch" class="input" type="search" placeholder="Search installed Start Menu apps..." aria-label="Search installed apps" />
             </div>
-          </article>
+            <div id="installedAppsGrid" class="apps-grid"></div>
+          </div>
         </div>
       </section>
 
-      <!-- VIEW 6: SETTINGS -->
-      <section id="view-settings" class="view">
-        <header class="view-header">
+      <!-- 6. DISK MANAGEMENT -->
+      <section id="view-disks" class="view" aria-labelledby="title-disks">
+        <header class="view-bar">
           <div>
-            <h1>Settings</h1>
-            <div class="vh-sub">Customize appearance, voice, memory, and safety</div>
+            <h1 id="title-disks">Disk Management</h1>
+            <p class="view-sub">Physical disks, partition layout, and protected volume merge preflight</p>
+          </div>
+          <div class="bar-actions">
+            <button id="disksRefreshBtn" class="btn-secondary" type="button">Refresh</button>
+            <button id="disksOpenConsoleBtn" class="btn-secondary" type="button">Open Windows Disk Mgmt</button>
           </div>
         </header>
-        <div class="view-body settings-stack">
-          <div class="setting-row">
-            <div><strong>Appearance</strong><small>Switch between Black &amp; Glass and Frost Light</small></div>
-            <select id="themeSelect" class="glass-select">
-              <option value="black-glass">Black &amp; Glass</option>
-              <option value="frost-light">Frost Light</option>
-            </select>
+
+        <div class="view-scroll">
+          <div id="disksCards" class="stack">
+            <div class="panel"><div class="empty-note">Loading disk topology...</div></div>
           </div>
 
-          <div class="setting-row">
-            <div><strong>Neural Voice (TTS)</strong><small>Voice used when Spoken Replies are enabled</small></div>
-            <select id="voiceSelect" class="glass-select">
-              <option value="andrew">Andrew (Neural)</option>
-              <option value="guy">Guy (Neural)</option>
-              <option value="aria">Aria (Neural)</option>
-              <option value="sonia">Sonia (British)</option>
-              <option value="ryan">Ryan (British)</option>
-              <option value="sapi">Offline SAPI</option>
-            </select>
-          </div>
-
-          <div class="setting-row">
-            <div><strong>Spoken Replies</strong><small>Read Diablo's answers aloud automatically</small></div>
-            <label class="switch">
-              <input id="ttsToggle" type="checkbox" checked />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <div class="setting-card">
-            <div class="sc-head">
-              <strong>Persistent Memory</strong>
-              <small>Preferences Diablo remembers across restarts</small>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Volume Merge Safety Preflight</h2>
+              <span class="badge warn">Read-Only Check</span>
             </div>
-            <form id="memoryForm" class="memory-add-row">
-              <input id="memoryInput" class="search-input" type="text" placeholder="Add a note (e.g. Use D drive for new projects)" />
+            <p class="helper-copy">Checks adjacency, free space, OS-partition protection (C: is always locked), and Administrator requirements before any change.</p>
+            <form id="mergePlanForm" class="inline-form">
+              <input id="mergeKeepInput" class="input small" type="text" maxlength="2" value="D" placeholder="Keep (D)" aria-label="Keep drive letter" />
+              <input id="mergeRemoveInput" class="input small" type="text" maxlength="2" value="E" placeholder="Remove (E)" aria-label="Remove drive letter" />
+              <button class="btn-primary" type="submit">Run Preflight Plan</button>
+            </form>
+            <pre id="mergePlanOutput" class="code-output hidden"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. SCREEN CONTROL -->
+      <section id="view-screen" class="view" aria-labelledby="title-screen">
+        <header class="view-bar">
+          <div>
+            <h1 id="title-screen">Screen Control</h1>
+            <p class="view-sub">Gemini Vision screen awareness and confirmation-gated desktop capture</p>
+          </div>
+          <div class="bar-actions">
+            <button id="screenRefreshBtn" class="btn-secondary" type="button">Refresh Info</button>
+            <button id="screenCaptureBtn" class="btn-primary" type="button">Save Screenshot</button>
+          </div>
+        </header>
+
+        <div class="view-scroll">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Inspect Current Screen with Gemini Vision</h2>
+              <span class="badge ok">In-Memory Only</span>
+            </div>
+            <form id="screenVisionForm" class="inline-form">
+              <input id="screenVisionInput" class="input" type="text" placeholder="Ask about your screen (leave blank for a general summary)..." />
+              <button class="btn-primary" type="submit" id="screenVisionSubmit">Analyze Screen</button>
+            </form>
+            <pre id="screenVisionOutput" class="code-output hidden"></pre>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>Display &amp; Active Window</h2></div>
+            <pre id="screenInfoOutput" class="code-output">Loading display telemetry...</pre>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>Recent Screenshots</h2></div>
+            <div id="screenGallery" class="shot-gallery"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. AI ASSISTANT -->
+      <section id="view-assistant" class="view" aria-labelledby="title-assistant">
+        <header class="view-bar">
+          <div class="assistant-head-left">
+            <button id="historyToggleBtn" class="icon-btn" type="button" title="Toggle conversation history" aria-label="Toggle conversation history">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div>
+              <h1 id="title-assistant">AI Assistant</h1>
+              <div class="exec-state" id="execStateRow">
+                <span class="status-dot ok" id="execDot" aria-hidden="true"></span>
+                <span id="execStateText">Ready</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bar-actions">
+            <select id="modeSelect" class="select" aria-label="Assistant mode">
+              <option value="diablo">General Operator</option>
+              <option value="security">Security Analyst</option>
+              <option value="coding">Code &amp; Architect</option>
+              <option value="creative">Strategy &amp; Writing</option>
+              <option value="god">Full Multi-Stage</option>
+            </select>
+            <button id="headerTtsBtn" class="icon-btn active" type="button" title="Spoken replies ON" aria-label="Toggle spoken replies">
+              <svg class="ic ic-spk-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <svg class="ic ic-spk-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            </button>
+            <button id="newChatBtn" class="btn-secondary" type="button">New Session</button>
+          </div>
+        </header>
+
+        <div class="assistant-body">
+          <aside id="historyDrawer" class="history-drawer hidden" aria-label="Command history">
+            <div class="drawer-head">
+              <strong>Sessions</strong>
+              <button id="clearChatsBtn" class="btn-text danger" type="button">Clear</button>
+            </div>
+            <input id="historySearch" class="input" type="search" placeholder="Search sessions..." aria-label="Search sessions" />
+            <div id="historyList" class="history-list"></div>
+          </aside>
+
+          <div class="chat-column">
+            <div id="assistantEmpty" class="assistant-empty">
+              <h2>What would you like to operate?</h2>
+              <p>Ask in plain English, use slash commands, or click the microphone to speak.</p>
+              <div class="prompt-chips">
+                <button class="chip" data-prompt="/system" type="button">System Report</button>
+                <button class="chip" data-prompt="/secposture" type="button">Security Posture</button>
+                <button class="chip" data-prompt="/disks" type="button">Disk Layout</button>
+                <button class="chip" data-prompt="/see" type="button">Inspect Screen</button>
+                <button class="chip" data-prompt="/projects" type="button">Code Projects</button>
+              </div>
+            </div>
+
+            <div id="chatFeed" class="chat-feed hidden" aria-live="polite"></div>
+
+            <div class="composer-shell">
+              <form id="chatForm" class="composer">
+                <button id="micBtn" class="icon-btn" type="button" title="Voice input (Groq Whisper)" aria-label="Start voice input">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+                </button>
+                <input id="chatInput" type="text" placeholder="Enter a command or question..." autocomplete="off" />
+                <button id="sendBtn" class="btn-primary" type="submit" disabled>Send</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. SETTINGS -->
+      <section id="view-settings" class="view" aria-labelledby="title-settings">
+        <header class="view-bar">
+          <div>
+            <h1 id="title-settings">Settings</h1>
+            <p class="view-sub">Appearance, voice engine, persistent memory, and active safety boundaries</p>
+          </div>
+        </header>
+
+        <div class="view-scroll">
+          <div class="panel">
+            <div class="panel-head"><h2>Appearance &amp; Voice</h2></div>
+            <div class="pref-list">
+              <div class="pref-row">
+                <div><strong>Appearance</strong><span>Choose dark graphite or light macOS-inspired surface</span></div>
+                <select id="themeSelect" class="select" aria-label="Appearance theme">
+                  <option value="dark">Dark</option>
+                  <option value="light">Light</option>
+                </select>
+              </div>
+              <div class="pref-row">
+                <div><strong>Speech Voice</strong><span>Neural edge-tts profile with offline Windows SAPI fallback</span></div>
+                <select id="voiceSelect" class="select" aria-label="Speech voice">
+                  <option value="andrew">Andrew (US Neural)</option>
+                  <option value="guy">Guy (US Neural)</option>
+                  <option value="aria">Aria (US Neural)</option>
+                  <option value="sonia">Sonia (UK Neural)</option>
+                  <option value="ryan">Ryan (UK Neural)</option>
+                  <option value="sapi">Windows SAPI (Offline)</option>
+                </select>
+              </div>
+              <div class="pref-row">
+                <div><strong>Spoken Replies</strong><span>Read AI Assistant responses aloud automatically</span></div>
+                <label class="toggle">
+                  <input id="ttsToggle" type="checkbox" checked />
+                  <span class="toggle-track"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>Persistent Memory</h2></div>
+            <form id="memoryForm" class="inline-form">
+              <input id="memoryInput" class="input" type="text" placeholder="Save a preference (e.g. Use D drive for new projects)" />
               <button class="btn-primary" type="submit">Save</button>
             </form>
-            <div id="memoryList" class="memory-list"></div>
+            <div id="memoryList" class="compact-list"></div>
           </div>
 
-          <div class="setting-row">
-            <div><strong>About Diablo AI</strong><small>All 5 stages complete &middot; Human-in-the-loop safety active</small></div>
-            <span class="ver-pill">v5.0</span>
+          <div class="panel">
+            <div class="panel-head"><h2>Active Safety Boundaries</h2><span class="badge ok">Enforced</span></div>
+            <div class="pref-list">
+              <div class="pref-row"><div><strong>Human-in-the-Loop Approvals</strong><span>File edits, window closing, screenshots, and UI clicks require explicit confirmation</span></div><span class="badge ok">Active</span></div>
+              <div class="pref-row"><div><strong>System Partition Lock</strong><span>OS volume (C:) and Windows shell host windows cannot be deleted or terminated</span></div><span class="badge ok">Active</span></div>
+              <div class="pref-row"><div><strong>Typed Destructive Confirmation</strong><span>Volume merges require exact phrase confirmation (e.g. MERGE D+E)</span></div><span class="badge ok">Active</span></div>
+              <div class="pref-row"><div><strong>Approved Folder Scope</strong><span>Direct file operations are restricted to Desktop, Documents, and Downloads</span></div><span class="badge ok">Active</span></div>
+            </div>
           </div>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- ==================== FULL-SCREEN VOICE LISTENING OVERLAY ==================== -->
-  <div id="voiceOverlay" class="voice-overlay hidden" role="dialog" aria-modal="true" aria-label="Voice Listening">
-    <button id="voiceCloseBtn" class="vo-close" type="button" title="Cancel (Esc)">&times;</button>
-    <div class="vo-head">
-      <div class="diablo-avatar sm" aria-hidden="true">
-        <svg viewBox="0 0 36 36" width="17" height="17">
-          <path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor" />
-        </svg>
+  <!-- ==================== VOICE INPUT SHEET ==================== -->
+  <div id="voiceOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="voiceOverlayTitle">
+    <div class="modal-sheet voice-sheet">
+      <div class="modal-head">
+        <strong id="voiceOverlayTitle">Listening...</strong>
+        <button id="voiceCloseBtn" class="icon-btn" type="button" aria-label="Cancel voice input">&times;</button>
       </div>
-      <div>
-        <strong>Diablo AI</strong>
-        <span class="online-pill"><span class="dot-green"></span> Live Mic</span>
-      </div>
-    </div>
-
-    <div class="vo-center">
-      <div id="voiceOrb" class="vo-orb">
-        <div class="vo-ring r1"></div>
-        <div class="vo-ring r2"></div>
-        <div class="vo-core">
-          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="9" y="2" width="6" height="12" rx="3" />
-            <path d="M5 10a7 7 0 0 0 14 0" />
-            <line x1="12" y1="17" x2="12" y2="22" />
-          </svg>
+      <div class="voice-meter-wrap">
+        <div id="voiceOrb" class="voice-indicator">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
         </div>
+        <p id="voiceOverlaySub" class="helper-copy">Speak naturally. Pauses send automatically, or finish manually below.</p>
       </div>
-      <h2 id="voiceOverlayTitle">Listening...</h2>
-      <p id="voiceOverlaySub">Speak naturally or give a command (pauses auto-send)</p>
-      <button id="voiceStopBtn" class="vo-stop-btn" type="button">&#9632; Tap to stop &amp; send</button>
+      <div class="modal-actions">
+        <button id="voiceCancelTextBtn" class="btn-secondary" type="button">Cancel</button>
+        <button id="voiceStopBtn" class="btn-primary" type="button">Stop &amp; Transcribe</button>
+      </div>
     </div>
   </div>
 
-  <!-- Global Instant Stop-Speaking Pill (docked cleanly at bottom-center, never overlaps header) -->
-  <button id="globalStopSpeakBtn" class="global-stop-pill hidden" type="button" title="Stop Diablo speaking immediately (Esc)">
+  <!-- ==================== APPROVAL CONFIRMATION MODAL ==================== -->
+  <div id="approvalModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="approvalModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <strong id="approvalModalTitle">Confirmation Required</strong>
+        <button id="approvalModalClose" class="icon-btn" type="button" aria-label="Close">&times;</button>
+      </div>
+      <p id="approvalModalDesc" class="helper-copy"></p>
+      <div id="approvalModalSummary" class="summary-box"></div>
+      <div id="approvalPhraseWrap" class="hidden">
+        <label for="approvalPhraseInput" class="field-label" id="approvalPhraseLabel"></label>
+        <input id="approvalPhraseInput" class="input" type="text" autocomplete="off" />
+      </div>
+      <div class="modal-actions">
+        <button id="approvalDenyBtn" class="btn-secondary" type="button">Deny</button>
+        <button id="approvalApproveBtn" class="btn-primary" type="button">Approve</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== INSTANT STOP SPEAKING BAR ==================== -->
+  <button id="globalStopSpeakBtn" class="stop-speak-bar hidden" type="button" title="Stop speaking immediately (Esc)">
     <span class="stop-sq" aria-hidden="true"></span>
     <span>Stop Speaking</span>
     <kbd>Esc</kbd>
   </button>
 
-  <script src="/ui/app.js?v=4"></script>
+  <!-- ==================== TOAST NOTIFICATIONS ==================== -->
+  <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/ui/app.js?v=5"></script>
 </body>
 </html>

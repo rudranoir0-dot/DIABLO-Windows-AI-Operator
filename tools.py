@@ -197,8 +197,19 @@ def open_app(name):
 # RUNNING APPLICATIONS
 # ============================================================
 
+_PROTECTED_SHELL_CLASSES = {
+    "progman",
+    "workerw",
+    "shell_traywnd",
+    "shell_secondarytraywnd",
+    "notifyiconoverflowwindow",
+    "windows.ui.core.corewindow",
+}
+_EXPLORER_FOLDER_CLASSES = {"cabinetwclass", "explorewclass"}
+
+
 def get_visible_windows():
-    """Get visible Windows application windows and their process IDs."""
+    """Get visible Windows application windows and their process IDs, excluding shell host windows."""
 
     windows = []
 
@@ -207,6 +218,7 @@ def get_visible_windows():
     IsWindowVisible = user32.IsWindowVisible
     GetWindowTextLengthW = user32.GetWindowTextLengthW
     GetWindowTextW = user32.GetWindowTextW
+    GetClassNameW = user32.GetClassNameW
     GetWindowThreadProcessId = user32.GetWindowThreadProcessId
 
     CALLBACK = ctypes.WINFUNCTYPE(
@@ -226,10 +238,17 @@ def get_visible_windows():
 
         title_buffer = ctypes.create_unicode_buffer(length + 1)
         GetWindowTextW(hwnd, title_buffer, length + 1)
-
         title = title_buffer.value.strip()
 
         if not title:
+            return True
+
+        cls_buf = ctypes.create_unicode_buffer(128)
+        GetClassNameW(hwnd, cls_buf, 128)
+        cls_name = cls_buf.value.strip()
+
+        # Never expose Windows desktop / taskbar shell windows (sending WM_CLOSE triggers Shut Down Windows)
+        if cls_name.lower() in _PROTECTED_SHELL_CLASSES or title.lower() == "program manager":
             return True
 
         pid = ctypes.c_ulong()
@@ -238,7 +257,8 @@ def get_visible_windows():
         windows.append({
             "hwnd": hwnd,
             "pid": pid.value,
-            "title": title
+            "title": title,
+            "class_name": cls_name,
         })
 
         return True
@@ -294,12 +314,13 @@ def list_running_apps():
 # ============================================================
 
 def close_app(name):
-    """Request a graceful close of matching visible app windows."""
+    """Request a graceful close of matching visible app windows without touching the Windows shell."""
 
     if not name or not name.strip():
         return "Please provide an application name."
 
     query = name.lower().strip()
+    is_explorer_query = query in ("explorer", "explorer.exe", "file explorer", "windows explorer")
     windows = get_visible_windows()
 
     matched = []
@@ -308,6 +329,15 @@ def close_app(name):
         try:
             process = psutil.Process(window["pid"])
             process_name = process.name().lower()
+            cls_low = (window.get("class_name") or "").lower()
+
+            if process_name == "explorer.exe":
+                # Only ever close actual File Explorer folder windows, never desktop/shell hosts
+                if cls_low not in _EXPLORER_FOLDER_CLASSES:
+                    continue
+                if is_explorer_query or query in window["title"].lower():
+                    matched.append(window)
+                continue
 
             title_match = query in window["title"].lower()
             process_match = query in process_name
@@ -319,6 +349,8 @@ def close_app(name):
             continue
 
     if not matched:
+        if is_explorer_query:
+            return "No open File Explorer folder windows were found."
         return f"No visible running window matching '{name}' was found."
 
     closed = 0
@@ -337,9 +369,9 @@ def close_app(name):
             pass
 
     if closed:
+        target_label = "File Explorer" if is_explorer_query else name
         return (
-            f"Sent a graceful close request to "
-            f"{closed} window(s) matching '{name}'."
+            f"Closed {closed} {target_label} window(s) safely."
         )
 
     return f"Could not send a close request to '{name}'."

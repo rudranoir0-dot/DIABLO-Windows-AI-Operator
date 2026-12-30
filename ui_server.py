@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import re
 import threading
 import time
@@ -497,7 +498,8 @@ def _handle_fast_slash(user_text: str) -> tuple[bool, str | None, dict[str, Any]
 def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, Any]:
     """Run DIABLO tool loop, pausing cleanly if a confirmation-required tool is requested."""
     last_tool_result = ""
-    attachments: list[dict[str, str]] = []
+    attachments: list[dict[str, Any]] = []
+    tool_events: list[dict[str, str]] = []
 
     for _ in range(6):
         resp = _call_llm(chat["llm_messages"], mode)
@@ -509,7 +511,13 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
             reply = re.sub(r"\*\*(.*?)\*\*", r"\1", reply)
             now_str = datetime.now().strftime("%I:%M %p")
             chat["ui_messages"].append(
-                {"role": "assistant", "content": reply, "time": now_str, "attachments": attachments}
+                {
+                    "role": "assistant",
+                    "content": reply,
+                    "time": now_str,
+                    "attachments": attachments,
+                    "tool_events": tool_events,
+                }
             )
             chat["updated_at"] = now_str
             _save_chats(CHATS)
@@ -521,6 +529,7 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
                 "reply": reply,
                 "time": now_str,
                 "attachments": attachments,
+                "tool_events": tool_events,
                 "pending_approval": None,
                 "model": ACTIVE_MODEL,
                 "engine": ACTIVE_ENGINE.upper(),
@@ -558,6 +567,7 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
                 "chat_id": chat["id"],
                 "title": chat["title"],
                 "reply": None,
+                "tool_events": tool_events + [{"name": tname, "status": "awaiting_approval"}],
                 "pending_approval": {
                     "id": approval_id,
                     "tool_name": tname,
@@ -571,6 +581,7 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
 
         result = _execute_direct_tool(tname, targs)
         last_tool_result = result
+        tool_events.append({"name": tname, "status": "completed"})
         attachments.extend(_extract_attachments(result, tname))
         chat["llm_messages"].append(
             {"role": "tool", "tool_call_id": call.id, "content": result[:2200]}
@@ -578,9 +589,19 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
 
     fallback = last_tool_result or "Reached step limit for this request."
     now_str = datetime.now().strftime("%I:%M %p")
-    chat["ui_messages"].append({"role": "assistant", "content": fallback, "time": now_str, "attachments": attachments})
+    chat["ui_messages"].append(
+        {"role": "assistant", "content": fallback, "time": now_str, "attachments": attachments, "tool_events": tool_events}
+    )
     _save_chats(CHATS)
-    return {"chat_id": chat["id"], "title": chat["title"], "reply": fallback, "time": now_str, "attachments": attachments, "pending_approval": None}
+    return {
+        "chat_id": chat["id"],
+        "title": chat["title"],
+        "reply": fallback,
+        "time": now_str,
+        "attachments": attachments,
+        "tool_events": tool_events,
+        "pending_approval": None,
+    }
 
 
 # ============================================================
@@ -632,23 +653,52 @@ def index() -> FileResponse:
 
 @app.get("/api/telemetry")
 def telemetry() -> dict[str, Any]:
-    cpu = round(psutil.cpu_percent(interval=0.1))
-    mem = round(psutil.virtual_memory().percent)
+    cpu = round(psutil.cpu_percent(interval=0.08))
+    vm = psutil.virtual_memory()
+    mem = round(vm.percent)
     try:
-        disk = round(psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\").percent)
+        du = psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\")
+        disk = round(du.percent)
+        disk_free_gb = round(du.free / (1024**3), 1)
+        disk_total_gb = round(du.total / (1024**3), 1)
     except Exception:
         disk = 0
+        disk_free_gb = 0.0
+        disk_total_gb = 0.0
+    net = psutil.net_io_counters()
+    uptime_sec = max(0, int(time.time() - psutil.boot_time()))
+    days, rem = divmod(uptime_sec, 86400)
+    hours, rem = divmod(rem, 3600)
+    mins = rem // 60
+    batt = None
+    try:
+        b = psutil.sensors_battery()
+        if b is not None:
+            batt = {"percent": round(b.percent), "plugged": bool(b.power_plugged)}
+    except Exception:
+        pass
     return {
         "status": "ok",
         "cpu_percent": cpu,
         "ram_percent": mem,
+        "ram_used_gb": round(vm.used / (1024**3), 1),
+        "ram_total_gb": round(vm.total / (1024**3), 1),
         "storage_percent": disk,
+        "storage_free_gb": disk_free_gb,
+        "storage_total_gb": disk_total_gb,
+        "net_recv_mb": round(net.bytes_recv / (1024**2), 1) if net else 0.0,
+        "net_sent_mb": round(net.bytes_sent / (1024**2), 1) if net else 0.0,
+        "uptime": f"{days}d {hours}h {mins}m",
+        "battery": batt,
+        "hostname": platform.node(),
+        "os_label": f"{platform.system()} {platform.release()}",
         "model": ACTIVE_MODEL,
         "engine": ACTIVE_ENGINE.upper(),
         "mode": ENGINE_MODE.upper(),
         "voice_key": CURRENT_VOICE_KEY,
         "voices": list(NEURAL_VOICES.keys()),
         "speaking": _is_speaking,
+        "pending_approvals": len(PENDING_APPROVALS),
         "has_groq": "groq" in CLIENTS,
         "has_gemini": "gemini" in CLIENTS,
     }
@@ -931,3 +981,210 @@ def api_delete_memory(item_ref: str) -> dict[str, Any]:
 
     msg = forget_note(item_ref)
     return {"message": msg, "items": _load_entries()}
+
+
+# ============================================================
+# STRUCTURED OPERATIONAL VIEW ENDPOINTS (REAL DATA ONLY)
+# ============================================================
+
+@app.get("/api/system/details")
+def api_system_details() -> dict[str, Any]:
+    procs: list[dict[str, Any]] = []
+    for p in psutil.process_iter(["pid", "name", "memory_info", "status"]):
+        try:
+            info = p.info
+            rss = info["memory_info"].rss if info.get("memory_info") else 0
+            procs.append(
+                {
+                    "pid": info.get("pid"),
+                    "name": info.get("name") or "Unknown",
+                    "ram_mb": round(rss / (1024**2), 1),
+                    "status": info.get("status") or "running",
+                }
+            )
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            continue
+    procs.sort(key=lambda x: x["ram_mb"], reverse=True)
+
+    drives: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for part in psutil.disk_partitions(all=False):
+        if part.mountpoint in seen:
+            continue
+        seen.add(part.mountpoint)
+        try:
+            u = psutil.disk_usage(part.mountpoint)
+            drives.append(
+                {
+                    "mount": part.mountpoint,
+                    "fstype": part.fstype or "NTFS",
+                    "total_gb": round(u.total / (1024**3), 1),
+                    "used_gb": round(u.used / (1024**3), 1),
+                    "free_gb": round(u.free / (1024**3), 1),
+                    "percent": round(u.percent, 1),
+                }
+            )
+        except (PermissionError, OSError):
+            continue
+
+    adapters: list[dict[str, Any]] = []
+    stats = psutil.net_if_stats()
+    counters = psutil.net_io_counters(pernic=True) or {}
+    for name, st in stats.items():
+        c = counters.get(name)
+        adapters.append(
+            {
+                "name": name,
+                "up": bool(st.isup),
+                "speed_mbps": st.speed,
+                "recv_mb": round(c.bytes_recv / (1024**2), 1) if c else 0.0,
+                "sent_mb": round(c.bytes_sent / (1024**2), 1) if c else 0.0,
+            }
+        )
+
+    return {"processes": procs[:18], "drives": drives, "adapters": adapters}
+
+
+@app.get("/api/security/overview")
+def api_security_overview() -> dict[str, Any]:
+    posture = str(run_tool("get_security_posture", {}))
+    ports = str(run_tool("get_listening_ports", {"limit": 20}))
+    startup = str(run_tool("get_startup_audit", {}))
+    return {"posture": posture, "ports": ports, "startup": startup}
+
+
+@app.post("/api/security/hash")
+def api_security_hash(req: PathRequest) -> dict[str, str]:
+    return {"report": str(run_tool("hash_local_file", {"path": req.path}))}
+
+
+@app.get("/api/apps")
+def api_apps(q: str = "") -> dict[str, Any]:
+    from tools import get_shortcuts, get_visible_windows
+
+    running: list[dict[str, Any]] = []
+    seen: set[tuple[int, str]] = set()
+    for w in get_visible_windows():
+        try:
+            pname = psutil.Process(w["pid"]).name()
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+        key = (w["pid"], w["title"])
+        if key in seen:
+            continue
+        seen.add(key)
+        running.append({"pid": w["pid"], "title": w["title"], "process": pname})
+
+    ql = q.strip().lower()
+    installed = [s["name"] for s in get_shortcuts() if not ql or ql in s["name"].lower()][:60]
+    return {"running": running, "installed": installed}
+
+
+class AppActionRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+
+
+@app.post("/api/apps/open")
+def api_apps_open(req: AppActionRequest) -> dict[str, str]:
+    return {"message": str(run_tool("open_app", {"name": req.name}))}
+
+
+@app.post("/api/apps/close-request")
+def api_apps_close_request(req: AppActionRequest) -> dict[str, Any]:
+    approval_id = uuid.uuid4().hex[:10]
+    PENDING_APPROVALS[approval_id] = {
+        "chat_id": None,
+        "mode": "diablo",
+        "speak": False,
+        "tool_call_id": None,
+        "tool_name": "close_app",
+        "arguments": {"name": req.name},
+        "label": CONFIRMATION_REQUIRED["close_app"],
+        "typed_phrase": None,
+        "direct_slash": True,
+    }
+    return {
+        "pending_approval": {
+            "id": approval_id,
+            "tool_name": "close_app",
+            "label": CONFIRMATION_REQUIRED["close_app"],
+            "arguments": {"name": req.name},
+            "typed_phrase": None,
+        }
+    }
+
+
+@app.get("/api/disks")
+def api_disks() -> dict[str, Any]:
+    from modules.disk_manager import _query_disk_topology, get_disk_layout
+
+    layout = get_disk_layout()
+    topo = _query_disk_topology() or []
+    disks_clean: list[dict[str, Any]] = []
+    for d in topo:
+        parts = []
+        for p in d.get("Partitions") or []:
+            letter = (p.get("DriveLetter") or "").strip()
+            parts.append(
+                {
+                    "letter": f"{letter}:" if letter else "System",
+                    "label": p.get("FileSystemLabel") or p.get("Type") or "",
+                    "size_gb": round((p.get("Size") or 0) / (1024**3), 1),
+                    "free_gb": round((p.get("SizeRemaining") or 0) / (1024**3), 1) if p.get("SizeRemaining") is not None else None,
+                    "protected": bool(p.get("IsBoot") or p.get("IsSystem") or letter.upper() == "C"),
+                }
+            )
+        disks_clean.append(
+            {
+                "number": d.get("Number"),
+                "name": d.get("FriendlyName") or f"Disk {d.get('Number')}",
+                "style": d.get("PartitionStyle") or "",
+                "size_gb": round((d.get("Size") or 0) / (1024**3), 1),
+                "partitions": parts,
+            }
+        )
+    return {"layout_text": layout, "disks": disks_clean}
+
+
+class MergePlanRequest(BaseModel):
+    keep_drive: str = Field(..., min_length=1, max_length=4)
+    remove_drive: str = Field(..., min_length=1, max_length=4)
+
+
+@app.post("/api/disks/plan-merge")
+def api_disks_plan_merge(req: MergePlanRequest) -> dict[str, str]:
+    return {"plan": str(run_tool("plan_volume_merge", {"keep_drive": req.keep_drive, "remove_drive": req.remove_drive}))}
+
+
+@app.post("/api/disks/open-mgmt")
+def api_disks_open_mgmt() -> dict[str, str]:
+    return {"message": str(run_tool("open_disk_management", {}))}
+
+
+@app.get("/api/screen/info")
+def api_screen_info() -> dict[str, Any]:
+    info = str(run_tool("get_screen_info", {}))
+    shots: list[dict[str, str]] = []
+    if SCREENSHOTS_DIR.is_dir():
+        for p in sorted(SCREENSHOTS_DIR.glob("*.png"), key=lambda x: x.stat().st_mtime, reverse=True)[:8]:
+            shots.append({"filename": p.name, "path": str(p), "url": f"/api/screenshots/{p.name}"})
+    return {"info": info, "screenshots": shots}
+
+
+@app.post("/api/screen/inspect")
+def api_screen_inspect(req: PathRequest) -> dict[str, str]:
+    return {"analysis": _execute_direct_tool("inspect_screen", {"question": req.path})}
+
+
+@app.post("/api/files/action")
+def api_files_action(req: AppActionRequest) -> dict[str, str]:
+    action = req.name.strip().lower()
+    if action.startswith("audit:"):
+        return {"report": str(run_tool("get_file_audit_report", {"location": action.split(":", 1)[1]}))}
+    if action.startswith("large:"):
+        return {"report": str(run_tool("get_large_files_report", {"location": action.split(":", 1)[1], "min_mb": 25, "limit": 15}))}
+    if action.startswith("dups:"):
+        return {"report": str(run_tool("find_duplicates", {"location": action.split(":", 1)[1]}))}
+    if action.startswith("preview:"):
+        return {"report": str(run_tool("preview_folder_organization", {"location": action.split(":", 1)[1]}))}
+    raise HTTPException(status_code=400, detail="Unsupported file action.")

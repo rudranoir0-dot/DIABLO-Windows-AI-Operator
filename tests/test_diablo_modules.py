@@ -226,7 +226,7 @@ def test_desktop_ui_server_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
     idx = client.get("/")
     assert idx.status_code == 200
-    assert "Diablo AI" in idx.text
+    assert "DIABLO" in idx.text
 
     tel = client.get("/api/telemetry")
     assert tel.status_code == 200
@@ -274,6 +274,50 @@ def test_desktop_ui_server_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyP
     stop_res = client.post("/api/voice/stop")
     assert stop_res.status_code == 200
     assert ui_server._is_speaking is False
+
+    # Operational views endpoints return real structured payloads
+    sys_det = client.get("/api/system/details")
+    assert sys_det.status_code == 200
+    assert "processes" in sys_det.json() and "drives" in sys_det.json()
+
+    apps_res = client.get("/api/apps")
+    assert apps_res.status_code == 200
+    assert "running" in apps_res.json() and "installed" in apps_res.json()
+
+    scr_res = client.get("/api/screen/info")
+    assert scr_res.status_code == 200
+    assert "info" in scr_res.json()
+
+
+def test_close_app_never_closes_windows_shell_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tools
+
+    fake_windows = [
+        {"hwnd": 101, "pid": 4000, "title": "Program Manager", "class_name": "Progman"},
+        {"hwnd": 102, "pid": 4000, "title": "Downloads", "class_name": "CabinetWClass"},
+    ]
+    posted: list[int] = []
+
+    class FakeProc:
+        def __init__(self, _pid: int) -> None:
+            pass
+
+        def name(self) -> str:
+            return "explorer.exe"
+
+    class FakeUser32:
+        def PostMessageW(self, hwnd: int, _msg: int, _w: int, _l: int) -> int:
+            posted.append(hwnd)
+            return 1
+
+    monkeypatch.setattr(tools, "get_visible_windows", lambda: fake_windows)
+    monkeypatch.setattr(tools.psutil, "Process", FakeProc)
+    monkeypatch.setattr(tools.ctypes.windll, "user32", FakeUser32())
+
+    msg = tools.close_app("explorer")
+    assert "Closed 1 File Explorer" in msg
+    assert posted == [102]
+
 
 
 
