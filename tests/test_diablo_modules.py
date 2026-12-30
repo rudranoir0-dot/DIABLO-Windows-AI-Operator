@@ -264,5 +264,17 @@ def test_desktop_ui_server_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyP
     atts = sys_res.json().get("attachments") or []
     assert any(a["type"] == "telemetry" for a in atts)
 
+    # Voice cancel endpoint & speech stop state reset cleanly
+    cancel_res = client.post("/api/voice/cancel")
+    assert cancel_res.status_code == 200
+    assert cancel_res.json()["recording"] is False
+    assert cancel_res.json()["done"] is True
+
+    ui_server._is_speaking = True
+    stop_res = client.post("/api/voice/stop")
+    assert stop_res.status_code == 200
+    assert ui_server._is_speaking is False
+
+
 
 

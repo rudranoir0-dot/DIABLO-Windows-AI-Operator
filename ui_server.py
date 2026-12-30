@@ -233,45 +233,59 @@ RULES:
 
 _audio_lock = threading.Lock()
 _stop_speech_event: threading.Event | None = None
+_speech_gen: int = 0
 _is_speaking: bool = False
 _mic_recorder = InteractiveMicRecorder()
 
 
 def _stop_current_speech() -> None:
-    global _stop_speech_event
+    global _stop_speech_event, _speech_gen, _is_speaking
     with _audio_lock:
+        _speech_gen += 1
+        _is_speaking = False
         if _stop_speech_event is not None:
             _stop_speech_event.set()
 
 
 def _speak_async(text: str) -> None:
-    global _stop_speech_event, _is_speaking
-    _stop_current_speech()
+    global _stop_speech_event, _speech_gen, _is_speaking
     cleaned = _clean_for_speech(text, max_chars=380)
     if not cleaned:
+        _stop_current_speech()
         return
 
     stop_evt = threading.Event()
     with _audio_lock:
+        if _stop_speech_event is not None:
+            _stop_speech_event.set()
+        _speech_gen += 1
+        my_gen = _speech_gen
         _stop_speech_event = stop_evt
+        # Mark speaking immediately so telemetry never hides the Stop button during synthesis
+        _is_speaking = True
 
     def _worker() -> None:
         global _is_speaking
-        # Small yield so any previous worker finishes closing its MCI handle cleanly
-        time.sleep(0.06)
-        if stop_evt.is_set():
-            return
-        player = _start_audio_playback(cleaned)
-        if player is None:
-            return
-        _is_speaking = True
+        player = None
         try:
+            time.sleep(0.06)
+            if stop_evt.is_set():
+                return
+            player = _start_audio_playback(cleaned)
+            if player is None:
+                return
+            if stop_evt.is_set():
+                player.stop()
+                return
             while player.is_playing() and not stop_evt.is_set():
                 time.sleep(0.05)
         finally:
-            # Always stop & close MCI on the SAME OS thread that opened it!
-            player.stop()
-            _is_speaking = False
+            if player is not None:
+                # Always stop & close MCI on the SAME OS thread that opened it
+                player.stop()
+            with _audio_lock:
+                if _speech_gen == my_gen:
+                    _is_speaking = False
 
     threading.Thread(target=_worker, daemon=True).start()
 
@@ -509,7 +523,7 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
                 "attachments": attachments,
                 "pending_approval": None,
                 "model": ACTIVE_MODEL,
-                "engine": ACTIVE_ENGINE,
+                "engine": ACTIVE_ENGINE.upper(),
             }
 
         # Process the first tool call (gemini parallel_tool_calls=False; execute sequentially)
@@ -552,7 +566,7 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
                     "typed_phrase": typed_phrase,
                 },
                 "model": ACTIVE_MODEL,
-                "engine": ACTIVE_ENGINE,
+                "engine": ACTIVE_ENGINE.upper(),
             }
 
         result = _execute_direct_tool(tname, targs)
@@ -713,7 +727,7 @@ def post_chat(req: ChatRequest) -> dict[str, Any]:
                     "typed_phrase": None,
                 },
                 "model": ACTIVE_MODEL,
-                "engine": ACTIVE_ENGINE,
+                "engine": ACTIVE_ENGINE.upper(),
             }
 
         atts = _extract_attachments(direct_reply or "", "get_system_report" if req.message.strip().lower() in ("/system", "/health", "/storage") else "")
@@ -814,6 +828,11 @@ def api_voice_status() -> dict[str, Any]:
 @app.post("/api/voice/finish")
 def api_voice_finish() -> dict[str, Any]:
     return _mic_recorder.stop_and_wait()
+
+
+@app.post("/api/voice/cancel")
+def api_voice_cancel() -> dict[str, Any]:
+    return _mic_recorder.cancel()
 
 
 @app.post("/api/voice/stop")

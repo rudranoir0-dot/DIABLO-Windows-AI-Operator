@@ -22,7 +22,7 @@ const els = {
   liveDot: document.getElementById("liveDot"),
   liveStatus: document.getElementById("liveStatus"),
   modeSelect: document.getElementById("modeSelect"),
-  stopSpeakBtn: document.getElementById("stopSpeakBtn"),
+  headerTtsBtn: document.getElementById("headerTtsBtn"),
   globalStopSpeakBtn: document.getElementById("globalStopSpeakBtn"),
   headerMicBtn: document.getElementById("headerMicBtn"),
   headerVisionBtn: document.getElementById("headerVisionBtn"),
@@ -65,8 +65,22 @@ function el(tag, cls, text) {
 function diabloAvatarSm() {
   const d = el("div", "diablo-avatar sm");
   d.innerHTML =
-    '<svg viewBox="0 0 36 36" width="18" height="18"><path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor"/><circle cx="14.5" cy="20" r="2" fill="var(--eye-fill)"/><circle cx="21.5" cy="20" r="2" fill="var(--eye-fill)"/></svg>';
+    '<svg viewBox="0 0 36 36" width="17" height="17"><path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor"/><circle cx="14.5" cy="20" r="2" fill="var(--eye-fill)"/><circle cx="21.5" cy="20" r="2" fill="var(--eye-fill)"/></svg>';
   return d;
+}
+
+function syncSendButton() {
+  els.sendBtn.disabled = state.busy || !els.chatInput.value.trim();
+}
+
+function syncTtsUi(enabled) {
+  els.ttsToggle.checked = enabled;
+  els.headerTtsBtn.classList.toggle("active", enabled);
+  els.headerTtsBtn.title = enabled ? "Spoken replies ON (click to mute)" : "Spoken replies MUTED (click to unmute)";
+  els.headerTtsBtn.querySelector(".ic-speaker-on").classList.toggle("hidden", !enabled);
+  els.headerTtsBtn.querySelector(".ic-speaker-off").classList.toggle("hidden", enabled);
+  localStorage.setItem("diablo_tts", enabled ? "1" : "0");
+  if (!enabled) stopSpeakingImmediately();
 }
 
 function switchView(viewName) {
@@ -95,6 +109,11 @@ function showFeed() {
   els.chatFeed.classList.remove("hidden");
 }
 
+function isStructuredReport(text) {
+  if (!text) return false;
+  return /={4,}|-{4,}/.test(text) || (text.split("\n").length >= 5 && /\n\s{2,}\S/.test(text));
+}
+
 function buildInlineTelemetry(t) {
   const wrap = el("div", "inline-gauges");
   const circ = 2 * Math.PI * 32;
@@ -121,7 +140,11 @@ function appendMessage(role, content, timeStr, attachments = []) {
   row.appendChild(role === "assistant" ? diabloAvatarSm() : el("div", "user-dot", "R"));
 
   const bubble = el("div", "bubble");
-  bubble.appendChild(el("div", "", content));
+  if (role === "assistant" && isStructuredReport(content)) {
+    bubble.appendChild(el("pre", "report-block", content));
+  } else {
+    bubble.appendChild(el("div", "", content));
+  }
 
   (attachments || []).forEach((att) => {
     if (att.type === "telemetry") {
@@ -129,7 +152,7 @@ function appendMessage(role, content, timeStr, attachments = []) {
     } else if (att.type === "folder") {
       const card = el("div", "inline-folder-card");
       const left = el("div", "ifc-left");
-      left.appendChild(el("span", "", "📁"));
+      left.innerHTML = '<svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
       const txt = el("div");
       txt.appendChild(el("strong", "", att.name));
       txt.appendChild(el("small", "", att.subtitle || att.path));
@@ -170,7 +193,21 @@ function appendApprovalCard(approval) {
 
   const card = el("div", "approval-card");
   card.appendChild(el("div", "approval-title", `Permission Required: ${approval.label}`));
-  card.appendChild(el("pre", "approval-args", JSON.stringify(approval.arguments, null, 2)));
+
+  const summary = el("div", "approval-summary");
+  const entries = Object.entries(approval.arguments || {}).filter(([, v]) => v !== "" && v !== null && v !== undefined);
+  if (!entries.length) {
+    summary.appendChild(el("div", "", "Uses default automatic settings."));
+  } else {
+    entries.forEach(([k, v]) => {
+      const line = el("div");
+      const label = k.replace(/_/g, " ");
+      line.appendChild(el("strong", "", `${label}: `));
+      line.appendChild(document.createTextNode(String(v)));
+      summary.appendChild(line);
+    });
+  }
+  card.appendChild(summary);
 
   let phraseInput = null;
   if (approval.typed_phrase) {
@@ -189,7 +226,7 @@ function appendApprovalCard(approval) {
   async function decide(approved) {
     approveBtn.disabled = true;
     denyBtn.disabled = true;
-    setStatus(approved ? "Executing approved tool..." : "Cancelling...", true);
+    setStatus(approved ? "Executing approved action..." : "Cancelling...", true);
     try {
       const res = await fetch("/api/approve", {
         method: "POST",
@@ -221,7 +258,6 @@ function appendApprovalCard(approval) {
 }
 
 function setSpeakingUi(isSpeaking) {
-  els.stopSpeakBtn.classList.toggle("hidden", !isSpeaking);
   els.globalStopSpeakBtn.classList.toggle("hidden", !isSpeaking);
 }
 
@@ -233,7 +269,7 @@ async function stopSpeakingImmediately() {
 function handleServerReply(data) {
   if (data.chat_id) state.chatId = data.chat_id;
   if (data.title) els.chatHeaderTitle.textContent = data.title;
-  if (data.model) els.sidebarModelTag.textContent = `${data.engine || ""} · ${data.model}`;
+  if (data.model) els.sidebarModelTag.textContent = `${String(data.engine || "").toUpperCase()} · ${data.model}`;
   if (data.pending_approval) {
     appendApprovalCard(data.pending_approval);
     refreshChats();
@@ -256,8 +292,8 @@ async function sendMessage(text) {
   }
   stopSpeakingImmediately();
   state.busy = true;
-  els.sendBtn.disabled = true;
   els.chatInput.value = "";
+  syncSendButton();
 
   const now = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   appendMessage("user", cleaned, now);
@@ -287,7 +323,7 @@ async function sendMessage(text) {
   } finally {
     clearTimeout(timeoutId);
     state.busy = false;
-    els.sendBtn.disabled = false;
+    syncSendButton();
     setStatus("Online · Ready to assist");
   }
 }
@@ -302,6 +338,14 @@ function closeVoiceOverlay() {
   els.voiceOverlay.classList.add("hidden");
   const core = els.voiceOrb.querySelector(".vo-core");
   if (core) core.style.transform = "scale(1)";
+}
+
+async function cancelVoiceOverlay() {
+  const wasRecording = state.isRecording;
+  closeVoiceOverlay();
+  if (wasRecording) {
+    await fetch("/api/voice/cancel", { method: "POST" }).catch(() => {});
+  }
 }
 
 async function finishVoiceData(data) {
@@ -321,7 +365,7 @@ async function finishVoiceData(data) {
 
 async function startVoiceOverlay() {
   if (state.busy || state.isRecording) return;
-  await fetch("/api/voice/stop", { method: "POST" }).catch(() => {});
+  await stopSpeakingImmediately();
 
   els.voiceOverlay.classList.remove("hidden");
   els.voiceOverlayTitle.textContent = "Listening...";
@@ -334,9 +378,11 @@ async function startVoiceOverlay() {
     state.isRecording = true;
 
     state.micPollTimer = setInterval(async () => {
+      if (!state.isRecording) return;
       try {
         const sRes = await fetch("/api/voice/status");
         const cur = await sRes.json();
+        if (!state.isRecording) return;
         const core = els.voiceOrb.querySelector(".vo-core");
         if (core) core.style.transform = `scale(${1 + Math.min(0.28, (cur.level || 0) * 0.4)})`;
         if (cur.done) {
@@ -360,6 +406,7 @@ async function stopVoiceOverlayNow() {
     closeVoiceOverlay();
     return;
   }
+  state.isRecording = false;
   if (state.micPollTimer) {
     clearInterval(state.micPollTimer);
     state.micPollTimer = null;
@@ -382,7 +429,7 @@ async function pollTelemetry() {
     els.miniCpu.textContent = `${d.cpu_percent}%`;
     els.miniRam.textContent = `${d.ram_percent}%`;
     els.miniDisk.textContent = `${d.storage_percent}%`;
-    if (d.model) els.sidebarModelTag.textContent = `${d.engine} · ${d.model}`;
+    if (d.model) els.sidebarModelTag.textContent = `${String(d.engine || "").toUpperCase()} · ${d.model}`;
     setSpeakingUi(Boolean(d.speaking));
   } catch {}
 }
@@ -442,6 +489,12 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function fileSvg(isDir) {
+  return isDir
+    ? '<svg class="ft-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'
+    : '<svg class="ft-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+}
+
 async function loadFiles() {
   const q = (els.filesSearch.value || "").trim();
   try {
@@ -453,10 +506,11 @@ async function loadFiles() {
       return;
     }
     data.items.forEach((item) => {
-      const tile = el("button", "file-tile");
+      const tile = el("button", `file-tile${item.is_dir ? " is-dir" : ""}`);
       tile.type = "button";
-      const icon = item.is_dir ? "📁" : item.ext === ".pdf" ? "📕" : [".png", ".jpg", ".jpeg"].includes(item.ext) ? "🖼️" : item.ext === ".zip" ? "🗜️" : "📄";
-      tile.appendChild(el("span", "ft-ic", icon));
+      const ic = el("span");
+      ic.innerHTML = fileSvg(item.is_dir);
+      tile.appendChild(ic);
       tile.appendChild(el("span", "ft-name", item.name));
       tile.appendChild(el("small", "", item.is_dir ? "Folder" : formatSize(item.size_bytes)));
       tile.addEventListener("click", () => openPathInExplorer(item.path));
@@ -512,10 +566,15 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    stopSpeakingImmediately();
+    if (!els.voiceOverlay.classList.contains("hidden")) {
+      cancelVoiceOverlay();
+    } else {
+      stopSpeakingImmediately();
+    }
   }
 });
 
+els.chatInput.addEventListener("input", syncSendButton);
 els.chatForm.addEventListener("submit", (e) => { e.preventDefault(); sendMessage(els.chatInput.value); });
 els.newChatIconBtn.addEventListener("click", () => { state.chatId = null; switchView("chat"); showHero(); });
 els.historyNewBtn.addEventListener("click", () => { state.chatId = null; switchView("chat"); showHero(); });
@@ -527,12 +586,10 @@ els.headerVisionBtn.addEventListener("click", () => sendMessage("/see"));
 els.headerMicBtn.addEventListener("click", startVoiceOverlay);
 els.micBtn.addEventListener("click", startVoiceOverlay);
 els.voiceStopBtn.addEventListener("click", stopVoiceOverlayNow);
-els.voiceCloseBtn.addEventListener("click", async () => {
-  if (state.isRecording) await fetch("/api/voice/finish", { method: "POST" }).catch(() => {});
-  closeVoiceOverlay();
-});
+els.voiceCloseBtn.addEventListener("click", cancelVoiceOverlay);
 
-els.stopSpeakBtn.addEventListener("click", stopSpeakingImmediately);
+els.headerTtsBtn.addEventListener("click", () => syncTtsUi(!els.ttsToggle.checked));
+els.ttsToggle.addEventListener("change", () => syncTtsUi(els.ttsToggle.checked));
 els.globalStopSpeakBtn.addEventListener("click", stopSpeakingImmediately);
 
 els.modeSelect.addEventListener("change", () => { state.mode = els.modeSelect.value; });
@@ -578,6 +635,10 @@ els.memoryForm.addEventListener("submit", async (e) => {
 const savedTheme = localStorage.getItem("diablo_theme") || "black-glass";
 document.documentElement.setAttribute("data-theme", savedTheme);
 els.themeSelect.value = savedTheme;
+
+const savedTts = localStorage.getItem("diablo_tts");
+syncTtsUi(savedTts === null ? true : savedTts === "1");
+syncSendButton();
 
 showHero();
 refreshChats();

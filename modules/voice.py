@@ -192,6 +192,7 @@ class InteractiveMicRecorder:
 
     def __init__(self) -> None:
         self._stop_event = None
+        self._cancel_event = None
         self._thread = None
         self.recording: bool = False
         self.done: bool = False
@@ -205,6 +206,7 @@ class InteractiveMicRecorder:
         if self.recording:
             return
         self._stop_event = threading.Event()
+        self._cancel_event = threading.Event()
         self.recording = True
         self.done = False
         self.level = 0.0
@@ -253,6 +255,9 @@ class InteractiveMicRecorder:
                             break
 
                 self.recording = False
+                if self._cancel_event.is_set():
+                    self.text = ""
+                    return
                 if frames and len(frames) >= 4:
                     wav_bytes = _frames_to_wav_bytes(frames)
                     heard = _transcribe_wav(groq_client, wav_bytes)
@@ -265,6 +270,16 @@ class InteractiveMicRecorder:
 
         self._thread = threading.Thread(target=_worker, daemon=True)
         self._thread.start()
+
+    def cancel(self) -> dict[str, Any]:
+        if self._cancel_event is not None:
+            self._cancel_event.set()
+        if self._stop_event is not None:
+            self._stop_event.set()
+        self.recording = False
+        self.done = True
+        self.text = ""
+        return self.snapshot()
 
     def stop_and_wait(self, timeout: float = 12.0) -> dict[str, Any]:
         if self._stop_event is not None:

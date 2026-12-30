@@ -29,7 +29,8 @@ def _port_open(host: str, port: int) -> bool:
 
 
 def _open_standalone_window(url: str) -> None:
-    """Open URL as a native-looking desktop app window using Edge or Chrome --app mode."""
+    """Open URL as a native-looking desktop app window sized for 1366x768+ screens."""
+    fresh_url = f"{url}/?v={int(time.time())}"
     browser_candidates = [
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -44,8 +45,8 @@ def _open_standalone_window(url: str) -> None:
                 subprocess.Popen(
                     [
                         candidate,
-                        f"--app={url}",
-                        "--window-size=1320,820",
+                        f"--app={fresh_url}",
+                        "--window-size=1200,690",
                         "--new-window",
                     ],
                     stdout=subprocess.DEVNULL,
@@ -54,7 +55,7 @@ def _open_standalone_window(url: str) -> None:
                 return
             except Exception:
                 continue
-    webbrowser.open(url)
+    webbrowser.open(fresh_url)
 
 
 def main() -> None:

@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Diablo AI — Personal Windows Operator</title>
-  <link rel="stylesheet" href="/ui/styles.css?v=3" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230b0b10'/%3E%3Cpath d='M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z' fill='%23f8fafc'/%3E%3Cpath d='M13 19 L16.5 20.8 L13.5 22 Z M23 19 L19.5 20.8 L22.5 22 Z' fill='%230b0b10'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/ui/styles.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
@@ -12,7 +13,7 @@
     <aside class="sidebar">
       <div class="brand-card">
         <div class="diablo-avatar lg" aria-hidden="true">
-          <svg viewBox="0 0 36 36" width="28" height="28">
+          <svg viewBox="0 0 36 36" width="24" height="24">
             <path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor" />
             <path d="M13 19 L16.5 20.8 L13.5 22 Z M23 19 L19.5 20.8 L22.5 22 Z" fill="var(--eye-fill)" />
           </svg>
@@ -26,36 +27,42 @@
 
       <nav class="nav-list" aria-label="Workspace views">
         <button class="nav-btn active" data-view="chat" type="button">
-          <span class="nav-ic">&#128172;</span><span>Chat</span>
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Chat</span>
         </button>
         <button class="nav-btn" data-view="history" type="button">
-          <span class="nav-ic">&#128337;</span><span>History</span>
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          <span>History</span>
         </button>
         <button class="nav-btn" data-view="tools" type="button">
-          <span class="nav-ic">&#128295;</span><span>Tools</span>
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Tools</span>
         </button>
         <button class="nav-btn" data-view="files" type="button">
-          <span class="nav-ic">&#128193;</span><span>Files</span>
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span>Files</span>
         </button>
         <button class="nav-btn" data-view="automations" type="button">
-          <span class="nav-ic">&#9889;</span><span>Automations</span>
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Automations</span>
         </button>
         <button class="nav-btn" data-view="settings" type="button">
-          <span class="nav-ic">&#9881;</span><span>Settings</span>
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          <span>Settings</span>
         </button>
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="mini-telemetry" id="miniTelemetry" title="Click for full system report">
+        <button class="mini-telemetry" id="miniTelemetry" title="Click for full system report" type="button">
           <div class="mini-tel-row">
             <span>CPU <strong id="miniCpu">--%</strong></span>
             <span>RAM <strong id="miniRam">--%</strong></span>
             <span>Disk <strong id="miniDisk">--%</strong></span>
           </div>
-        </div>
+        </button>
 
         <div class="os-pill">
-          <span class="os-ic" aria-hidden="true">&#8862;</span>
+          <svg class="os-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3V3zm9.5 0H21v8.5h-8.5V3zM3 12.5h8.5V21H3v-8.5zm9.5 0H21V21h-8.5v-8.5z"/></svg>
           <div class="os-meta">
             <strong>Connected to Windows</strong>
             <small id="sidebarModelTag">Loading AI...</small>
@@ -71,13 +78,13 @@
         <header class="view-header">
           <div class="vh-left">
             <div class="diablo-avatar sm" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="18" height="18">
+              <svg viewBox="0 0 36 36" width="17" height="17">
                 <path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor" />
                 <circle cx="14.5" cy="20" r="2" fill="var(--eye-fill)" />
                 <circle cx="21.5" cy="20" r="2" fill="var(--eye-fill)" />
               </svg>
             </div>
-            <div>
+            <div class="vh-title-wrap">
               <h1 id="chatHeaderTitle">Diablo AI</h1>
               <div class="vh-sub"><span id="liveDot" class="dot-green"></span> <span id="liveStatus">Online &middot; Ready to assist</span></div>
             </div>
@@ -91,16 +98,23 @@
               <option value="creative">Mode: Creative</option>
               <option value="god">Mode: God Mode</option>
             </select>
-            <button id="stopSpeakBtn" class="glass-ic-btn hidden" title="Stop speaking" type="button">&#9632;</button>
-            <button id="headerMicBtn" class="glass-ic-btn" title="Voice Mode" type="button">&#127908;</button>
-            <button id="headerVisionBtn" class="glass-ic-btn" title="Look at my screen" type="button">&#128065;</button>
+            <button id="headerTtsBtn" class="glass-ic-btn active" title="Spoken replies ON (click to mute)" type="button" aria-label="Toggle spoken replies">
+              <svg class="ic-speaker-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <svg class="ic-speaker-off hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            </button>
+            <button id="headerMicBtn" class="glass-ic-btn" title="Voice Mode" type="button" aria-label="Voice Mode">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+            </button>
+            <button id="headerVisionBtn" class="glass-ic-btn" title="Look at my screen" type="button" aria-label="Look at my screen">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
           </div>
         </header>
 
-        <!-- Empty Home Hero (Panel 2 style — hides once conversation starts) -->
+        <!-- Empty Home Hero (hides once conversation starts) -->
         <div id="homeHero" class="home-hero">
           <div class="diablo-avatar xl" aria-hidden="true">
-            <svg viewBox="0 0 36 36" width="44" height="44">
+            <svg viewBox="0 0 36 36" width="40" height="40">
               <path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor" />
               <path d="M13 19 L16.5 20.8 L13.5 22 Z M23 19 L19.5 20.8 L22.5 22 Z" fill="var(--eye-fill)" />
             </svg>
@@ -110,20 +124,25 @@
           <p class="hero-prompt">What would you like to do today, Rudra?</p>
 
           <div class="hero-tiles">
-            <button class="hero-tile" data-prompt="Check my CPU, RAM, and storage usage" type="button">
-              <span>&#128202;</span><strong>System Check</strong>
+            <button class="hero-tile" data-prompt="/system" type="button">
+              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <strong>System Check</strong>
             </button>
             <button class="hero-tile" data-prompt="/see" type="button">
-              <span>&#128065;</span><strong>See Screen</strong>
+              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              <strong>See Screen</strong>
             </button>
             <button class="hero-tile" data-prompt="/secposture" type="button">
-              <span>&#128737;</span><strong>Security</strong>
+              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <strong>Security</strong>
             </button>
             <button class="hero-tile" data-prompt="/disks" type="button">
-              <span>&#128190;</span><strong>Disks</strong>
+              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              <strong>Disks</strong>
             </button>
             <button class="hero-tile" data-prompt="/projects" type="button">
-              <span>&#128187;</span><strong>Projects</strong>
+              <svg class="tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <strong>Projects</strong>
             </button>
           </div>
         </div>
@@ -134,16 +153,16 @@
         <!-- Bottom Composer -->
         <footer class="composer-wrap">
           <form id="chatForm" class="composer-bar">
-            <button id="micBtn" class="composer-mic" type="button" title="Speak to Diablo (Groq Whisper)">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <button id="micBtn" class="composer-mic" type="button" title="Speak to Diablo (Groq Whisper)" aria-label="Speak to Diablo">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="9" y="2" width="6" height="12" rx="3" />
                 <path d="M5 10a7 7 0 0 0 14 0" />
                 <line x1="12" y1="17" x2="12" y2="22" />
               </svg>
             </button>
             <input id="chatInput" type="text" placeholder="Message Diablo... (or click mic to talk)" autocomplete="off" />
-            <button id="sendBtn" class="composer-send" type="submit" title="Send">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <button id="sendBtn" class="composer-send" type="submit" title="Send" disabled aria-label="Send message">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
                 <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
               </svg>
             </button>
@@ -180,31 +199,40 @@
         <div class="view-body">
           <div class="tools-grid">
             <button class="tool-card" data-prompt="/system" type="button">
-              <span class="tc-ic">&#128202;</span><strong>System Info</strong><small>Live CPU, RAM, OS &amp; uptime</small>
+              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <strong>System Info</strong><small>Live CPU, RAM, OS &amp; uptime</small>
             </button>
             <button class="tool-card" data-prompt="/see" type="button">
-              <span class="tc-ic">&#128065;</span><strong>Screen Vision</strong><small>Read what's open on screen</small>
+              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              <strong>Screen Vision</strong><small>Read what's open on screen</small>
             </button>
             <button class="tool-card" data-prompt="/screenshot" type="button">
-              <span class="tc-ic">&#128247;</span><strong>Take Screenshot</strong><small>Save PNG to logs/screenshots</small>
+              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              <strong>Take Screenshot</strong><small>Save PNG to logs/screenshots</small>
             </button>
             <button class="tool-card" data-prompt="/secposture" type="button">
-              <span class="tc-ic">&#128737;</span><strong>Security Posture</strong><small>Defender, Firewall &amp; UAC check</small>
+              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <strong>Security Posture</strong><small>Defender, Firewall &amp; UAC check</small>
             </button>
             <button class="tool-card" data-prompt="/ports" type="button">
-              <span class="tc-ic">&#127760;</span><strong>Listening Ports</strong><small>Map open TCP/UDP ports to PIDs</small>
+              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <strong>Listening Ports</strong><small>Map open TCP/UDP ports to PIDs</small>
             </button>
             <button class="tool-card" data-prompt="/startup" type="button">
-              <span class="tc-ic">&#128274;</span><strong>Startup Audit</strong><small>Check Run keys &amp; persistence</small>
+              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <strong>Startup Audit</strong><small>Check Run keys &amp; persistence</small>
             </button>
             <button class="tool-card" data-prompt="/disks" type="button">
-              <span class="tc-ic">&#128190;</span><strong>Disk &amp; Partitions</strong><small>View drives &amp; safe merge plans</small>
+              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              <strong>Disk &amp; Partitions</strong><small>View drives &amp; safe merge plans</small>
             </button>
             <button class="tool-card" data-prompt="/preview desktop" type="button">
-              <span class="tc-ic">&#128450;</span><strong>Organize Desktop</strong><small>Safe dry-run batch grouping</small>
+              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <strong>Organize Desktop</strong><small>Safe dry-run batch grouping</small>
             </button>
             <button class="tool-card" data-prompt="/projects" type="button">
-              <span class="tc-ic">&#128187;</span><strong>Code Projects</strong><small>Git status &amp; pytest runner</small>
+              <svg class="tc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <strong>Code Projects</strong><small>Git status &amp; pytest runner</small>
             </button>
           </div>
         </div>
@@ -213,22 +241,37 @@
       <!-- VIEW 4: FILES BROWSER -->
       <section id="view-files" class="view">
         <header class="view-header">
-          <div>
+          <div class="vh-title-wrap">
             <h1>Files</h1>
             <div class="vh-sub" id="filesPathSub">Browse approved user folders safely</div>
           </div>
           <div class="vh-actions">
-            <button id="filesOpenExplorerBtn" class="btn-ghost" type="button">Open in Explorer</button>
+            <button id="filesOpenExplorerBtn" class="btn-ghost" type="button">Open Explorer</button>
             <button id="filesPreviewOrgBtn" class="btn-primary" type="button">Preview Organize</button>
           </div>
         </header>
         <div class="files-layout">
           <div class="files-sidebar" id="filesLocations">
-            <button class="loc-btn active" data-loc="desktop" type="button">&#128421; Desktop</button>
-            <button class="loc-btn" data-loc="downloads" type="button">&#11015; Downloads</button>
-            <button class="loc-btn" data-loc="documents" type="button">&#128196; Documents</button>
-            <button class="loc-btn" data-loc="screenshots" type="button">&#128247; Screenshots</button>
-            <button class="loc-btn" data-loc="portfolio" type="button">&#128737; Cyber Portfolio</button>
+            <button class="loc-btn active" data-loc="desktop" type="button">
+              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              <span>Desktop</span>
+            </button>
+            <button class="loc-btn" data-loc="downloads" type="button">
+              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Downloads</span>
+            </button>
+            <button class="loc-btn" data-loc="documents" type="button">
+              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span>Documents</span>
+            </button>
+            <button class="loc-btn" data-loc="screenshots" type="button">
+              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span>Screenshots</span>
+            </button>
+            <button class="loc-btn" data-loc="portfolio" type="button">
+              <svg class="loc-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>Cyber Portfolio</span>
+            </button>
           </div>
           <div class="files-main">
             <input id="filesSearch" class="search-input" type="text" placeholder="Filter files in this folder..." />
@@ -255,9 +298,9 @@
               <button class="btn-primary" data-run-wf="/brief" type="button">Run Now</button>
             </div>
             <div class="wf-steps">
-              <span class="wf-node">System Health</span><span class="wf-arrow">&rarr;</span>
-              <span class="wf-node">Disk Layout</span><span class="wf-arrow">&rarr;</span>
-              <span class="wf-node">Security Posture</span><span class="wf-arrow">&rarr;</span>
+              <span class="wf-node">System Health</span>
+              <span class="wf-node">Disk Layout</span>
+              <span class="wf-node">Security Posture</span>
               <span class="wf-node">Save Report</span>
             </div>
           </article>
@@ -271,9 +314,9 @@
               <button class="btn-primary" data-run-wf="/secaudit" type="button">Run Now</button>
             </div>
             <div class="wf-steps">
-              <span class="wf-node">Defender &amp; Firewall</span><span class="wf-arrow">&rarr;</span>
-              <span class="wf-node">Open Ports</span><span class="wf-arrow">&rarr;</span>
-              <span class="wf-node">Startup Keys</span><span class="wf-arrow">&rarr;</span>
+              <span class="wf-node">Defender &amp; Firewall</span>
+              <span class="wf-node">Open Ports</span>
+              <span class="wf-node">Startup Keys</span>
               <span class="wf-node">Save Audit</span>
             </div>
           </article>
@@ -287,9 +330,9 @@
               <button class="btn-ghost" data-run-wf="/preview desktop" type="button">Preview</button>
             </div>
             <div class="wf-steps">
-              <span class="wf-node">Scan Loose Files</span><span class="wf-arrow">&rarr;</span>
-              <span class="wf-node">Classify by Type</span><span class="wf-arrow">&rarr;</span>
-              <span class="wf-node">User Approval</span><span class="wf-arrow">&rarr;</span>
+              <span class="wf-node">Scan Loose Files</span>
+              <span class="wf-node">Classify by Type</span>
+              <span class="wf-node">User Approval</span>
               <span class="wf-node">Save Undo Log</span>
             </div>
           </article>
@@ -308,7 +351,7 @@
           <div class="setting-row">
             <div><strong>Appearance</strong><small>Switch between Black &amp; Glass and Frost Light</small></div>
             <select id="themeSelect" class="glass-select">
-              <option value="black-glass">Black &amp; Glass (Default)</option>
+              <option value="black-glass">Black &amp; Glass</option>
               <option value="frost-light">Frost Light</option>
             </select>
           </div>
@@ -319,9 +362,9 @@
               <option value="andrew">Andrew (Neural)</option>
               <option value="guy">Guy (Neural)</option>
               <option value="aria">Aria (Neural)</option>
-              <option value="sonia">Sonia (British Neural)</option>
-              <option value="ryan">Ryan (British Neural)</option>
-              <option value="sapi">Windows Offline SAPI</option>
+              <option value="sonia">Sonia (British)</option>
+              <option value="ryan">Ryan (British)</option>
+              <option value="sapi">Offline SAPI</option>
             </select>
           </div>
 
@@ -354,12 +397,12 @@
     </main>
   </div>
 
-  <!-- ==================== FULL-SCREEN VOICE LISTENING OVERLAY (PANEL 6) ==================== -->
+  <!-- ==================== FULL-SCREEN VOICE LISTENING OVERLAY ==================== -->
   <div id="voiceOverlay" class="voice-overlay hidden" role="dialog" aria-modal="true" aria-label="Voice Listening">
-    <button id="voiceCloseBtn" class="vo-close" type="button" title="Cancel">&times;</button>
+    <button id="voiceCloseBtn" class="vo-close" type="button" title="Cancel (Esc)">&times;</button>
     <div class="vo-head">
       <div class="diablo-avatar sm" aria-hidden="true">
-        <svg viewBox="0 0 36 36" width="18" height="18">
+        <svg viewBox="0 0 36 36" width="17" height="17">
           <path d="M7 6 L13.5 13.5 L22.5 13.5 L29 6 L28 21 C28 27.5 23 31 18 31 C13 31 8 27.5 8 21 Z" fill="currentColor" />
         </svg>
       </div>
@@ -374,7 +417,7 @@
         <div class="vo-ring r1"></div>
         <div class="vo-ring r2"></div>
         <div class="vo-core">
-          <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="9" y="2" width="6" height="12" rx="3" />
             <path d="M5 10a7 7 0 0 0 14 0" />
             <line x1="12" y1="17" x2="12" y2="22" />
@@ -387,13 +430,13 @@
     </div>
   </div>
 
-  <!-- Global Instant Stop-Speaking Pill (visible on ALL views while Diablo speaks) -->
+  <!-- Global Instant Stop-Speaking Pill (docked cleanly at bottom-center, never overlaps header) -->
   <button id="globalStopSpeakBtn" class="global-stop-pill hidden" type="button" title="Stop Diablo speaking immediately (Esc)">
-    <span>&#9632;</span>
+    <span class="stop-sq" aria-hidden="true"></span>
     <span>Stop Speaking</span>
     <kbd>Esc</kbd>
   </button>
 
-  <script src="/ui/app.js?v=3"></script>
+  <script src="/ui/app.js?v=4"></script>
 </body>
 </html>
