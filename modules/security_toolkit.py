@@ -306,3 +306,157 @@ def hash_local_file(path: str) -> str:
         "===========================================================",
     ]
     return "\n".join(lines)
+
+
+def get_security_posture_structured() -> dict[str, Any]:
+    """Structured read-only Windows host security posture without inventing unchecked states."""
+    ps_script = r"""
+$result = [ordered]@{}
+try {
+    $mp = Get-MpComputerStatus -ErrorAction Stop
+    $result.defender = [ordered]@{
+        available = $true
+        antivirus_enabled = [bool]$mp.AntivirusEnabled
+        realtime_protection = [bool]$mp.RealTimeProtectionEnabled
+        tamper_protection = [bool]$mp.IsTamperProtected
+        signature_age_days = [int]$mp.AntivirusSignatureAge
+        last_quick_scan_age_days = [int]$mp.QuickScanAge
+    }
+} catch {
+    $result.defender = [ordered]@{ available = $false; error = $_.Exception.Message }
+}
+try {
+    $fw = @(Get-NetFirewallProfile -ErrorAction Stop | ForEach-Object {
+        [ordered]@{
+            name = [string]$_.Name
+            enabled = [bool]$_.Enabled
+            default_inbound = [string]$_.DefaultInboundAction
+        }
+    })
+    $result.firewall = $fw
+} catch {
+    $result.firewall = @()
+}
+try {
+    $uacKey = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction Stop
+    $result.uac_enabled = ([int]$uacKey.EnableLUA -eq 1)
+} catch {
+    $result.uac_enabled = $null
+}
+$result | ConvertTo-Json -Depth 4
+"""
+    code, stdout, stderr = _run_ps(ps_script)
+    if code != 0 or not stdout:
+        return {"ok": False, "error": stderr or "Could not query Windows security posture."}
+    try:
+        data = json.loads(stdout)
+    except json.JSONDecodeError:
+        return {"ok": False, "error": "Invalid JSON returned by PowerShell security query."}
+    return {"ok": True, **data}
+
+
+def get_listening_ports_structured(limit: int = 30) -> dict[str, Any]:
+    """Structured list of active listening TCP/UDP sockets mapped to PID and process name."""
+    try:
+        conns = psutil.net_connections(kind="inet")
+    except psutil.AccessDenied:
+        return {"ok": False, "error": "Access denied enumerating sockets. Run as Administrator for full visibility.", "items": []}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc), "items": []}
+
+    entries: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, int, int | None]] = set()
+    for c in conns:
+        proto = "TCP" if c.type == 1 else "UDP"
+        if proto == "TCP" and c.status != psutil.CONN_LISTEN:
+            continue
+        if not c.laddr:
+            continue
+        ip, port, pid = c.laddr.ip, c.laddr.port, c.pid
+        key = (proto, ip, port, pid)
+        if key in seen:
+            continue
+        seen.add(key)
+        proc_name = "System/Unknown"
+        if pid:
+            try:
+                proc_name = psutil.Process(pid).name()
+            except Exception:
+                proc_name = f"PID-{pid}"
+        entries.append(
+            {
+                "proto": proto,
+                "ip": ip,
+                "port": port,
+                "pid": pid or 0,
+                "process": proc_name,
+                "exposed": ip in {"0.0.0.0", "::"},
+            }
+        )
+    entries.sort(key=lambda e: (not e["exposed"], e["port"], e["proto"]))
+    exposed_count = sum(1 for e in entries if e["exposed"])
+    return {
+        "ok": True,
+        "total": len(entries),
+        "exposed_count": exposed_count,
+        "items": entries[: max(1, min(limit, 80))],
+    }
+
+
+def get_startup_audit_structured() -> dict[str, Any]:
+    """Structured list of Windows Registry Run keys and Startup folder entries."""
+    ps_script = r"""
+$items = @()
+$regPaths = @(
+    @{ Scope = 'HKCU-Run'; Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' },
+    @{ Scope = 'HKLM-Run'; Path = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run' },
+    @{ Scope = 'HKLM-RunWow64'; Path = 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' }
+)
+foreach ($r in $regPaths) {
+    if (Test-Path $r.Path) {
+        $props = Get-ItemProperty -Path $r.Path -ErrorAction SilentlyContinue
+        foreach ($p in $props.PSObject.Properties) {
+            if ($p.Name -notlike 'PS*') {
+                $items += [PSCustomObject]@{ Scope = $r.Scope; Name = [string]$p.Name; Value = [string]$p.Value }
+            }
+        }
+    }
+}
+$startupFolders = @(
+    @{ Scope = 'User-Startup'; Path = [Environment]::GetFolderPath('Startup') },
+    @{ Scope = 'Common-Startup'; Path = [Environment]::GetFolderPath('CommonStartup') }
+)
+foreach ($sf in $startupFolders) {
+    if ($sf.Path -and (Test-Path $sf.Path)) {
+        Get-ChildItem -Path $sf.Path -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' } | ForEach-Object {
+            $items += [PSCustomObject]@{ Scope = $sf.Scope; Name = $_.Name; Value = $_.FullName }
+        }
+    }
+}
+$items | ConvertTo-Json -Depth 3
+"""
+    code, stdout, stderr = _run_ps(ps_script)
+    if code != 0:
+        return {"ok": False, "error": stderr or "Startup audit failed.", "items": []}
+    try:
+        items = json.loads(stdout) if stdout else []
+    except json.JSONDecodeError:
+        items = []
+    if isinstance(items, dict):
+        items = [items]
+    return {"ok": True, "total": len(items), "items": items[:50]}
+
+
+def hash_local_file_structured(path: str) -> dict[str, Any]:
+    """Structured local file hash result reusing all path and secret protections."""
+    report = hash_local_file(path)
+    if not report.startswith("================ FILE HASH"):
+        return {"ok": False, "error": report, "report": report}
+    parsed: dict[str, Any] = {"ok": True, "report": report}
+    for line in report.splitlines():
+        if ":" not in line or line.startswith("="):
+            continue
+        k, v = line.split(":", 1)
+        key = k.strip().lower().replace(" ", "_").replace("-", "")
+        parsed[key] = v.strip()
+    return parsed

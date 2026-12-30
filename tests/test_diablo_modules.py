@@ -360,6 +360,72 @@ def test_security_hardening_csp_origin_host_audit_and_secret_block(
     assert "HOST_BLOCKED" in events
 
 
+def test_approval_resilience_and_file_intelligence_breadcrumbs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi.testclient import TestClient
+    import ui_server
+
+    monkeypatch.setattr(ui_server, "CHATS_PATH", tmp_path / "chats.json")
+    monkeypatch.setattr(ui_server, "AUDIT_LOG_PATH", tmp_path / "audit.jsonl")
+    fake_desktop = tmp_path / "Desktop"
+    sub = fake_desktop / "SubFolder"
+    sub.mkdir(parents=True)
+    sample = sub / "notes.txt"
+    sample.write_text("hello diablo preview", encoding="utf-8")
+    monkeypatch.setitem(ui_server._FILE_ROOTS, "desktop", fake_desktop)
+
+    client = TestClient(ui_server.app)
+
+    # Breadcrumbs, sorting, and subfolder browsing
+    sub_res = client.get("/api/files?location=desktop&subpath=SubFolder&sort=size")
+    assert sub_res.status_code == 200
+    body = sub_res.json()
+    assert len(body["breadcrumbs"]) == 2
+    assert body["items"][0]["name"] == "notes.txt"
+
+    # Path traversal rejected
+    trav = client.get("/api/files?location=desktop&subpath=../../Windows")
+    assert trav.status_code == 403
+
+    # File preview returns text snippet cleanly
+    prev = client.get(f"/api/files/preview?path={sample}")
+    assert prev.status_code == 200
+    assert prev.json()["preview_type"] == "text"
+    assert "hello diablo preview" in prev.json()["text_snippet"]
+
+    # Organize request includes preview & approval error returns clean JSON (never 500 plain text)
+    org = client.post("/api/files/organize-request", json={"name": "desktop"})
+    assert org.status_code == 200
+    pending = org.json()["pending_approval"]
+    assert "preview" in pending
+
+    # Expired approval returns clean JSON 404
+    missing = client.post("/api/approve", json={"approval_id": "nonexistent", "approved": True})
+    assert missing.status_code == 404
+    assert "detail" in missing.json()
+
+    # Approval execution gracefully returns tool output even if follow-up LLM fails
+    ui_server.PENDING_APPROVALS["test123"] = {
+        "chat_id": "c1",
+        "mode": "diablo",
+        "speak": False,
+        "tool_call_id": "call_1",
+        "tool_name": "save_screenshot",
+        "arguments": {},
+        "label": "Save desktop screenshot",
+        "typed_phrase": None,
+        "direct_slash": False,
+    }
+    monkeypatch.setattr(ui_server, "_execute_direct_tool", lambda _n, _a: "Saved screenshot OK")
+    monkeypatch.setattr(ui_server, "_run_agent_steps", lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("LLM rate limit")))
+    res = client.post("/api/approve", json={"approval_id": "test123", "approved": True})
+    assert res.status_code == 200
+    assert res.json()["ok"] is True
+    assert "Saved screenshot OK" in res.json()["reply"]
+
+
+
 
 
 

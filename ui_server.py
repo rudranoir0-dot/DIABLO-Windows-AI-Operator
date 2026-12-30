@@ -559,6 +559,58 @@ def _handle_fast_slash(user_text: str) -> tuple[bool, str | None, dict[str, Any]
     return False, None, None
 
 
+def _build_approval_preview(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Compute a real, read-only preview of affected files/destinations for an approval card."""
+    preview: dict[str, Any] = {"summary": "", "items": []}
+    try:
+        if tool_name == "organize_folder_batch":
+            from modules.folder_organizer import _collect_plan, _resolve_target_dir
+
+            loc = str(args.get("location", "desktop"))
+            target_dir = _resolve_target_dir(loc)
+            grouped = _collect_plan(target_dir)
+            total = sum(len(v) for v in grouped.values())
+            preview["summary"] = f"{total} loose file(s) in {target_dir.name} will be grouped into {len(grouped)} folder(s) (undoable)."
+            for cat, files in sorted(grouped.items()):
+                for f in files[:3]:
+                    preview["items"].append({"source": f.name, "destination": f"{target_dir.name}\\{cat}\\{f.name}"})
+                if len(files) > 3:
+                    preview["items"].append({"source": f"+ {len(files) - 3} more file(s)", "destination": f"{target_dir.name}\\{cat}\\"})
+        elif tool_name == "undo_last_organization":
+            from modules.folder_organizer import MANIFEST_PATH
+
+            if MANIFEST_PATH.is_file():
+                m = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+                moved = m.get("moved") or []
+                preview["summary"] = f"Restores {len(moved)} file(s) from the last batch organization."
+                for rec in moved[:6]:
+                    preview["items"].append({"source": Path(rec.get("to", "")).name, "destination": str(rec.get("from", ""))})
+            else:
+                preview["summary"] = "No recent batch organization manifest found."
+        elif tool_name in {"move_file", "copy_file"}:
+            preview["summary"] = f"{'Moves' if tool_name == 'move_file' else 'Copies'} item inside approved directories."
+            preview["items"].append({"source": str(args.get("source", "")), "destination": str(args.get("destination", ""))})
+        elif tool_name == "rename_file":
+            preview["summary"] = "Renames item in place inside approved directories."
+            preview["items"].append({"source": str(args.get("source", "")), "destination": str(args.get("new_name", ""))})
+        elif tool_name in {"create_folder", "create_file"}:
+            preview["summary"] = f"Creates new {'folder' if tool_name == 'create_folder' else 'file'} without overwriting."
+            preview["items"].append({"source": "(new)", "destination": str(args.get("path", ""))})
+        elif tool_name == "save_screenshot":
+            fname = str(args.get("filename") or "").strip() or "screen_<timestamp>.png"
+            preview["summary"] = "Captures current display to logs/screenshots/."
+            preview["items"].append({"source": "Primary Display", "destination": f"logs\\screenshots\\{fname}"})
+        elif tool_name == "close_app":
+            preview["summary"] = "Sends a graceful close request (Windows desktop shell is protected)."
+            preview["items"].append({"source": str(args.get("name", "")), "destination": "Close window"})
+        elif tool_name == "merge_adjacent_volumes":
+            preview["summary"] = "DESTRUCTIVE: Deletes right volume and extends left volume (requires typed phrase & Admin)."
+            preview["items"].append({"source": f"Delete {args.get('remove_drive', '')}:", "destination": f"Extend {args.get('keep_drive', '')}:"})
+    except Exception:
+        pass
+    return preview
+
+
 def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, Any]:
     """Run DIABLO tool loop, pausing cleanly if a confirmation-required tool is requested."""
     last_tool_result = ""
@@ -638,6 +690,7 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
                     "label": CONFIRMATION_REQUIRED[tname],
                     "arguments": targs,
                     "typed_phrase": typed_phrase,
+                    "preview": _build_approval_preview(tname, targs),
                 },
                 "model": ACTIVE_MODEL,
                 "engine": ACTIVE_ENGINE.upper(),
@@ -675,6 +728,15 @@ def _run_agent_steps(chat: dict[str, Any], mode: str, speak: bool) -> dict[str, 
 app = FastAPI(title="DIABLO AI Desktop Interface", version="5.0.0")
 
 
+@app.exception_handler(Exception)
+async def global_json_exception_handler(_request, exc: Exception):
+    _write_audit("UNHANDLED_ERROR", {"type": type(exc).__name__})
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Server error ({type(exc).__name__}): {_redact_secrets(str(exc))[:240]}"},
+    )
+
+
 _ALLOWED_HOSTS = {"127.0.0.1", "localhost", "testserver"}
 _ALLOWED_ORIGINS = {
     "http://127.0.0.1:8765",
@@ -707,7 +769,12 @@ async def security_headers(request, call_next):
         api_token = os.getenv("DIABLO_API_TOKEN", "").strip()
         auth_hdr = (request.headers.get("authorization") or "").strip()
         token_ok = bool(api_token and auth_hdr.startswith("Bearer ") and secrets.compare_digest(auth_hdr[7:], api_token))
-        if origin and origin not in _ALLOWED_ORIGINS and not token_ok:
+        origin_ok = (
+            not origin
+            or origin in _ALLOWED_ORIGINS
+            or re.fullmatch(r"http://(127\.0\.0\.1|localhost):\d{2,5}", origin) is not None
+        )
+        if not origin_ok and not token_ok:
             _write_audit("ORIGIN_BLOCKED", {"origin": origin, "path": request.url.path})
             return JSONResponse({"detail": "Cross-origin mutation blocked."}, status_code=403)
 
@@ -875,6 +942,7 @@ def post_chat(req: ChatRequest) -> dict[str, Any]:
                     "label": CONFIRMATION_REQUIRED[tname],
                     "arguments": targs,
                     "typed_phrase": None,
+                    "preview": _build_approval_preview(tname, targs),
                 },
                 "model": ACTIVE_MODEL,
                 "engine": ACTIVE_ENGINE.upper(),
@@ -908,50 +976,97 @@ def post_chat(req: ChatRequest) -> dict[str, Any]:
 
 @app.post("/api/approve")
 def post_approve(req: ApprovalRequest) -> dict[str, Any]:
-    pending = PENDING_APPROVALS.pop(req.approval_id, None)
+    pending = PENDING_APPROVALS.get(req.approval_id)
     if not pending:
         raise HTTPException(status_code=404, detail="Approval request expired or already handled.")
 
-    chat = _get_or_create_chat(pending["chat_id"])
     tname = pending["tool_name"]
     targs = pending["arguments"]
     now_str = datetime.now().strftime("%I:%M %p")
 
+    if pending["typed_phrase"] and req.approved and req.typed_confirmation.strip() != pending["typed_phrase"]:
+        _write_audit("APPROVAL_PHRASE_MISMATCH", {"tool": tname})
+        raise HTTPException(
+            status_code=400,
+            detail=f"Confirmation phrase did not match '{pending['typed_phrase']}'. Please check and try again.",
+        )
+
+    PENDING_APPROVALS.pop(req.approval_id, None)
+    chat = _get_or_create_chat(pending["chat_id"])
+
     if not req.approved:
         _write_audit("APPROVAL_DENIED", {"tool": tname})
         result = f"Action cancelled by user ({tname})."
-    elif pending["typed_phrase"] and req.typed_confirmation.strip() != pending["typed_phrase"]:
-        _write_audit("APPROVAL_PHRASE_MISMATCH", {"tool": tname})
-        result = f"Cancelled: confirmation phrase did not match '{pending['typed_phrase']}'."
+        tool_failed = False
     else:
         _write_audit("APPROVAL_GRANTED", {"tool": tname})
-        result = _execute_direct_tool(tname, targs)
+        try:
+            result = _execute_direct_tool(tname, targs)
+            tool_failed = False
+        except Exception as exc:
+            result = f"Tool execution error ({tname}): {_redact_secrets(str(exc))}"
+            tool_failed = True
 
     atts = _extract_attachments(result)
 
-    if pending["direct_slash"]:
-        chat["ui_messages"].append({"role": "assistant", "content": result, "time": now_str, "attachments": atts})
+    if pending["direct_slash"] or not pending.get("tool_call_id"):
+        chat["ui_messages"].append(
+            {
+                "role": "assistant",
+                "content": result,
+                "time": now_str,
+                "attachments": atts,
+                "tool_events": [{"name": tname, "status": "failed" if tool_failed else ("completed" if req.approved else "denied")}],
+            }
+        )
         _save_chats(CHATS)
-        if pending["speak"]:
+        if pending["speak"] and not tool_failed:
             _speak_async(result)
         return {
+            "ok": not tool_failed,
             "chat_id": chat["id"],
             "title": chat["title"],
             "reply": result,
             "time": now_str,
             "attachments": atts,
+            "tool_events": [{"name": tname, "status": "failed" if tool_failed else ("completed" if req.approved else "denied")}],
             "pending_approval": None,
         }
 
     chat["llm_messages"].append(
         {"role": "tool", "tool_call_id": pending["tool_call_id"], "content": result[:2200]}
     )
-    out = _run_agent_steps(chat, pending["mode"], pending["speak"])
+    try:
+        out = _run_agent_steps(chat, pending["mode"], pending["speak"])
+    except Exception:
+        # Tool already ran — return verified tool output instead of a 500 crash
+        chat["ui_messages"].append(
+            {
+                "role": "assistant",
+                "content": result,
+                "time": now_str,
+                "attachments": atts,
+                "tool_events": [{"name": tname, "status": "completed" if not tool_failed else "failed"}],
+            }
+        )
+        _save_chats(CHATS)
+        return {
+            "ok": not tool_failed,
+            "chat_id": chat["id"],
+            "title": chat["title"],
+            "reply": result,
+            "time": now_str,
+            "attachments": atts,
+            "tool_events": [{"name": tname, "status": "completed" if not tool_failed else "failed"}],
+            "pending_approval": None,
+        }
+
     if atts:
         out["attachments"] = atts + (out.get("attachments") or [])
         if chat["ui_messages"] and chat["ui_messages"][-1]["role"] == "assistant":
             chat["ui_messages"][-1]["attachments"] = out["attachments"]
             _save_chats(CHATS)
+    out["ok"] = not tool_failed
     return out
 
 
@@ -1012,29 +1127,55 @@ class PathRequest(BaseModel):
     path: str
 
 
+class AppActionRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+
+
 class MemoryNoteRequest(BaseModel):
     note: str = Field(..., min_length=2, max_length=400)
 
 
+_FILE_ROOTS = {
+    "desktop": Path.home() / "Desktop",
+    "downloads": Path.home() / "Downloads",
+    "documents": Path.home() / "Documents",
+    "screenshots": SCREENSHOTS_DIR,
+    "portfolio": Path.home() / "Cybersecurity-Portfolio",
+}
+
+
+def _resolve_approved_file_path(raw_path: str) -> Path:
+    target = Path(raw_path).resolve()
+    if not any(target == r.resolve() or r.resolve() in target.parents for r in _FILE_ROOTS.values()):
+        raise HTTPException(status_code=403, detail="Path is outside approved directories.")
+    return target
+
+
 @app.get("/api/files")
-def api_browse_files(location: str = "desktop", q: str = "") -> dict[str, Any]:
-    roots = {
-        "desktop": Path.home() / "Desktop",
-        "downloads": Path.home() / "Downloads",
-        "documents": Path.home() / "Documents",
-        "screenshots": SCREENSHOTS_DIR,
-        "portfolio": Path.home() / "Cybersecurity-Portfolio",
-    }
+def api_browse_files(location: str = "desktop", subpath: str = "", q: str = "", sort: str = "name") -> dict[str, Any]:
     key = location.strip().lower()
-    if key not in roots:
+    if key not in _FILE_ROOTS:
         raise HTTPException(status_code=400, detail="Unsupported folder location.")
-    target_dir = roots[key]
+    root_dir = _FILE_ROOTS[key].resolve()
+    rel_clean = subpath.strip().strip("/\\")
+    target_dir = (root_dir / rel_clean).resolve() if rel_clean else root_dir
+    if target_dir != root_dir and root_dir not in target_dir.parents:
+        raise HTTPException(status_code=403, detail="Path traversal blocked.")
+
+    breadcrumbs = [{"label": key.title(), "subpath": ""}]
+    if target_dir != root_dir:
+        parts = target_dir.relative_to(root_dir).parts
+        acc: list[str] = []
+        for part in parts:
+            acc.append(part)
+            breadcrumbs.append({"label": part, "subpath": "/".join(acc)})
+
     if not target_dir.is_dir():
-        return {"location": key, "path": str(target_dir), "items": []}
+        return {"location": key, "subpath": rel_clean, "path": str(target_dir), "breadcrumbs": breadcrumbs, "items": []}
 
     q_low = q.strip().lower()
     items: list[dict[str, Any]] = []
-    for entry in sorted(target_dir.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
+    for entry in target_dir.iterdir():
         if entry.name.startswith("~$") or entry.name.lower() in {"desktop.ini", "thumbs.db"}:
             continue
         if q_low and q_low not in entry.name.lower():
@@ -1042,20 +1183,148 @@ def api_browse_files(location: str = "desktop", q: str = "") -> dict[str, Any]:
         try:
             st = entry.stat()
             size_bytes = 0 if entry.is_dir() else st.st_size
+            mtime = st.st_mtime
         except OSError:
             size_bytes = 0
+            mtime = 0.0
+        rel_item = str(entry.relative_to(root_dir)).replace("\\", "/")
         items.append(
             {
                 "name": entry.name,
                 "path": str(entry),
+                "subpath": rel_item,
                 "is_dir": entry.is_dir(),
                 "ext": "" if entry.is_dir() else entry.suffix.lower(),
                 "size_bytes": size_bytes,
+                "modified_ts": mtime,
+                "modified": datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M") if mtime else "",
             }
         )
-        if len(items) >= 80:
-            break
-    return {"location": key, "path": str(target_dir), "items": items}
+
+    if sort == "size":
+        items.sort(key=lambda x: (not x["is_dir"], -x["size_bytes"], x["name"].lower()))
+    elif sort == "modified":
+        items.sort(key=lambda x: (not x["is_dir"], -x["modified_ts"], x["name"].lower()))
+    else:
+        items.sort(key=lambda x: (not x["is_dir"], x["name"].lower()))
+
+    return {
+        "location": key,
+        "subpath": rel_clean,
+        "path": str(target_dir),
+        "breadcrumbs": breadcrumbs,
+        "items": items[:120],
+    }
+
+
+@app.get("/api/files/preview")
+def api_file_preview(path: str) -> dict[str, Any]:
+    target = _resolve_approved_file_path(path)
+    if not target.exists():
+        raise HTTPException(status_code=404, detail="Item not found.")
+    st = target.stat()
+    info: dict[str, Any] = {
+        "name": target.name,
+        "path": str(target),
+        "is_dir": target.is_dir(),
+        "ext": "" if target.is_dir() else target.suffix.lower(),
+        "size_bytes": 0 if target.is_dir() else st.st_size,
+        "modified": datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"),
+        "preview_type": "folder" if target.is_dir() else "metadata",
+        "text_snippet": "",
+        "image_url": "",
+    }
+    if target.is_dir():
+        try:
+            count = sum(1 for _ in target.iterdir())
+            info["child_count"] = count
+        except OSError:
+            info["child_count"] = 0
+        return info
+
+    name_low = target.name.lower()
+    if name_low == ".env" or name_low.startswith(".env.") or target.suffix.lower() in {".pem", ".key"}:
+        info["preview_type"] = "protected"
+        info["text_snippet"] = "Protected secret file — preview disabled."
+        return info
+
+    if target.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp"} and st.st_size <= 8 * 1024 * 1024:
+        from urllib.parse import quote
+
+        info["preview_type"] = "image"
+        info["image_url"] = f"/api/files/image?path={quote(str(target))}"
+    elif target.suffix.lower() in {".txt", ".md", ".py", ".js", ".ts", ".json", ".css", ".html", ".csv", ".log", ".yml", ".yaml", ".ini", ".bat", ".ps1"}:
+        try:
+            raw = target.read_bytes()[:12000].decode("utf-8", errors="replace")
+            info["preview_type"] = "text"
+            info["text_snippet"] = _redact_secrets(raw)
+        except OSError:
+            pass
+    return info
+
+
+@app.get("/api/files/image")
+def api_file_image(path: str) -> FileResponse:
+    target = _resolve_approved_file_path(path)
+    if not target.is_file() or target.suffix.lower() not in {".png", ".jpg", ".jpeg", ".gif", ".webp"}:
+        raise HTTPException(status_code=404, detail="Image not found.")
+    return FileResponse(target)
+
+
+@app.post("/api/files/organize-request")
+def api_files_organize_request(req: AppActionRequest) -> dict[str, Any]:
+    loc = req.name.strip().lower()
+    if loc not in {"desktop", "downloads", "documents"}:
+        raise HTTPException(status_code=400, detail="Only Desktop, Downloads, and Documents support batch organization.")
+    approval_id = uuid.uuid4().hex[:10]
+    args = {"location": loc}
+    PENDING_APPROVALS[approval_id] = {
+        "chat_id": None,
+        "mode": "diablo",
+        "speak": False,
+        "tool_call_id": None,
+        "tool_name": "organize_folder_batch",
+        "arguments": args,
+        "label": CONFIRMATION_REQUIRED["organize_folder_batch"],
+        "typed_phrase": None,
+        "direct_slash": True,
+    }
+    return {
+        "pending_approval": {
+            "id": approval_id,
+            "tool_name": "organize_folder_batch",
+            "label": CONFIRMATION_REQUIRED["organize_folder_batch"],
+            "arguments": args,
+            "typed_phrase": None,
+            "preview": _build_approval_preview("organize_folder_batch", args),
+        }
+    }
+
+
+@app.post("/api/files/undo-request")
+def api_files_undo_request() -> dict[str, Any]:
+    approval_id = uuid.uuid4().hex[:10]
+    PENDING_APPROVALS[approval_id] = {
+        "chat_id": None,
+        "mode": "diablo",
+        "speak": False,
+        "tool_call_id": None,
+        "tool_name": "undo_last_organization",
+        "arguments": {},
+        "label": CONFIRMATION_REQUIRED["undo_last_organization"],
+        "typed_phrase": None,
+        "direct_slash": True,
+    }
+    return {
+        "pending_approval": {
+            "id": approval_id,
+            "tool_name": "undo_last_organization",
+            "label": CONFIRMATION_REQUIRED["undo_last_organization"],
+            "arguments": {},
+            "typed_phrase": None,
+            "preview": _build_approval_preview("undo_last_organization", {}),
+        }
+    }
 
 
 @app.post("/api/open-path")
@@ -1150,15 +1419,70 @@ def api_system_details() -> dict[str, Any]:
 
 @app.get("/api/security/overview")
 def api_security_overview(refresh: bool = False) -> dict[str, Any]:
+    from modules.security_toolkit import (
+        get_listening_ports_structured,
+        get_security_posture_structured,
+        get_startup_audit_structured,
+    )
+
+    def _fmt_posture(p: dict[str, Any]) -> str:
+        if not p.get("ok"):
+            return str(p.get("error") or "Security posture unavailable.")
+        lines = ["================ WINDOWS SECURITY POSTURE ================"]
+        mp = p.get("defender") or {}
+        if mp.get("available"):
+            lines.extend([
+                "Microsoft Defender:",
+                f"  Real-Time Protection : {'ENABLED' if mp.get('realtime_protection') else 'DISABLED (WARNING)'}",
+                f"  Tamper Protection    : {'ON' if mp.get('tamper_protection') else 'OFF'}",
+                f"  Signature Age        : {mp.get('signature_age_days')} day(s)",
+                f"  Last Quick Scan Age  : {mp.get('last_quick_scan_age_days')} day(s)",
+            ])
+        else:
+            lines.append(f"Microsoft Defender: Unavailable ({mp.get('error', 'unknown')})")
+        lines.append("\nWindows Firewall Profiles:")
+        for prof in p.get("firewall") or []:
+            st = "ON" if prof.get("enabled") else "OFF (WARNING)"
+            lines.append(f"  {prof.get('name', '?'):<8} : {st:<14} (Default Inbound: {prof.get('default_inbound')})")
+        uac = p.get("uac_enabled")
+        uac_txt = "ENABLED" if uac is True else ("DISABLED (WARNING)" if uac is False else "Unknown")
+        lines.extend(["", f"User Account Control (UAC): {uac_txt}", "=========================================================="])
+        return "\n".join(lines)
+
+    def _fmt_ports(d: dict[str, Any]) -> str:
+        if not d.get("ok"):
+            return str(d.get("error") or "Ports unavailable.")
+        lines = [
+            "================ LISTENING PORTS & PROCESSES ================",
+            f"Total Listeners: {d.get('total', 0)} | Network-Exposed (0.0.0.0 / ::): {d.get('exposed_count', 0)}",
+            "",
+            f"{'PROTO':<6} {'ADDRESS':<18} {'PORT':<7} {'PID':<7} {'SCOPE':<10} PROCESS",
+        ]
+        for e in d.get("items") or []:
+            lines.append(f"{e['proto']:<6} {e['ip']:<18} {e['port']:<7} {e['pid']:<7} {'EXPOSED' if e['exposed'] else 'LOCAL':<10} {e['process']}")
+        lines.append("=============================================================")
+        return "\n".join(lines)
+
+    def _fmt_startup(d: dict[str, Any]) -> str:
+        if not d.get("ok"):
+            return str(d.get("error") or "Startup audit unavailable.")
+        lines = ["================ STARTUP PERSISTENCE AUDIT ================", f"Total Startup Entries Found: {d.get('total', 0)}", ""]
+        for it in d.get("items") or []:
+            lines.append(f"[{it.get('Scope')}] {it.get('Name')} -> {it.get('Value')}")
+        lines.append("===========================================================")
+        return "\n".join(lines)
+
     def _load() -> dict[str, Any]:
         with ThreadPoolExecutor(max_workers=3) as pool:
-            f_posture = pool.submit(run_tool, "get_security_posture", {})
-            f_ports = pool.submit(run_tool, "get_listening_ports", {"limit": 20})
-            f_startup = pool.submit(run_tool, "get_startup_audit", {})
+            f_posture = pool.submit(get_security_posture_structured)
+            f_ports = pool.submit(get_listening_ports_structured, 30)
+            f_startup = pool.submit(get_startup_audit_structured)
+            sp, spo, sst = f_posture.result(), f_ports.result(), f_startup.result()
             return {
-                "posture": str(f_posture.result()),
-                "ports": str(f_ports.result()),
-                "startup": str(f_startup.result()),
+                "posture": _fmt_posture(sp),
+                "ports": _fmt_ports(spo),
+                "startup": _fmt_startup(sst),
+                "structured": {"posture": sp, "ports": spo, "startup": sst},
             }
 
     return _cached("security_overview", ttl_seconds=30.0, force=refresh, loader=_load)
@@ -1170,8 +1494,11 @@ def api_audit_log(limit: int = 40) -> dict[str, Any]:
 
 
 @app.post("/api/security/hash")
-def api_security_hash(req: PathRequest) -> dict[str, str]:
-    return {"report": str(run_tool("hash_local_file", {"path": req.path}))}
+def api_security_hash(req: PathRequest) -> dict[str, Any]:
+    from modules.security_toolkit import hash_local_file_structured
+
+    res = hash_local_file_structured(req.path)
+    return {"report": res.get("report", ""), "structured": res}
 
 
 @app.get("/api/apps")
@@ -1194,10 +1521,6 @@ def api_apps(q: str = "") -> dict[str, Any]:
     ql = q.strip().lower()
     installed = [s["name"] for s in get_shortcuts() if not ql or ql in s["name"].lower()][:60]
     return {"running": running, "installed": installed}
-
-
-class AppActionRequest(BaseModel):
-    name: str = Field(..., min_length=1, max_length=200)
 
 
 @app.post("/api/apps/open")
@@ -1226,6 +1549,7 @@ def api_apps_close_request(req: AppActionRequest) -> dict[str, Any]:
             "label": CONFIRMATION_REQUIRED["close_app"],
             "arguments": {"name": req.name},
             "typed_phrase": None,
+            "preview": _build_approval_preview("close_app", {"name": req.name}),
         }
     }
 

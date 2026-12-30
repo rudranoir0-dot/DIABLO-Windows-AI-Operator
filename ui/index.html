@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#161618" id="themeColorMeta" />
   <title>DIABLO — Windows System Operator</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%231c1c1e'/%3E%3Cpath d='M9 9 L14 14.5 L22 14.5 L27 9 L26 21 C26 26.5 22 29.5 18 29.5 C14 29.5 10 26.5 10 21 Z' fill='%23f5f5f7'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/ui/styles.css?v=6" />
+  <link rel="stylesheet" href="/ui/styles.css?v=7" />
 </head>
 <body>
   <a href="#mainWorkspace" class="skip-link">Skip to main content</a>
@@ -194,22 +195,41 @@
             <button class="seg-btn" data-sec-tab="audit" role="tab" aria-selected="false" type="button">Audit Log</button>
           </div>
 
-          <div id="secReportPanel" class="panel">
-            <div class="panel-head">
-              <h2 id="secPanelTitle">Windows Defender, Firewall &amp; UAC</h2>
+          <div id="secReportPanel" class="stack">
+            <div class="panel">
+              <div class="panel-head">
+                <h2 id="secPanelTitle">Windows Defender, Firewall &amp; UAC</h2>
+                <span id="secPanelBadge" class="badge neutral">Checking...</span>
+              </div>
+              <div id="secStructuredBody" class="sec-structured">
+                <div class="empty-note">Inspecting host security...</div>
+              </div>
             </div>
-            <pre id="secOutput" class="code-output">Select Refresh to inspect host security posture.</pre>
+
+            <details id="secTechDetails" class="tech-details">
+              <summary>Technical Output</summary>
+              <pre id="secOutput" class="code-output">Select Refresh to inspect host security posture.</pre>
+            </details>
           </div>
 
-          <div id="secHashPanel" class="panel hidden">
-            <div class="panel-head">
-              <h2>Local File Hash &amp; VirusTotal Link</h2>
+          <div id="secHashPanel" class="stack hidden">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Local File Hash &amp; VirusTotal Lookup</h2>
+                <span class="badge neutral">Local Only</span>
+              </div>
+              <form id="secHashForm" class="inline-form">
+                <input id="secHashInput" class="input" type="text" placeholder="Path inside Desktop, Downloads, or Documents (e.g. Downloads\installer.exe)" />
+                <button class="btn-primary" type="submit" id="secHashSubmit">Compute Hashes</button>
+              </form>
+              <div id="secHashResult" class="sec-structured">
+                <div class="empty-note">Computes MD5, SHA-1, and SHA-256 locally without uploading your file.</div>
+              </div>
             </div>
-            <form id="secHashForm" class="inline-form">
-              <input id="secHashInput" class="input" type="text" placeholder="Path inside Desktop, Downloads, or Documents (e.g. Downloads\installer.exe)" />
-              <button class="btn-primary" type="submit">Compute Hashes</button>
-            </form>
-            <pre id="secHashOutput" class="code-output muted">Computes MD5, SHA-1, and SHA-256 locally without uploading your file.</pre>
+            <details id="secHashTechDetails" class="tech-details hidden">
+              <summary>Technical Output</summary>
+              <pre id="secHashOutput" class="code-output"></pre>
+            </details>
           </div>
         </div>
       </section>
@@ -265,8 +285,9 @@
             <p class="view-sub mono" id="filesPathSub">Approved user directories</p>
           </div>
           <div class="bar-actions">
-            <button id="filesOpenExplorerBtn" class="btn-secondary" type="button">Reveal in Explorer</button>
-            <button id="filesPreviewOrgBtn" class="btn-primary" type="button">Preview Organize</button>
+            <button id="filesUndoBtn" class="btn-secondary" type="button">Undo Organize</button>
+            <button id="filesOrganizeBtn" class="btn-secondary" type="button">Organize...</button>
+            <button id="filesOpenExplorerBtn" class="btn-primary" type="button">Reveal in Explorer</button>
           </div>
         </header>
 
@@ -278,15 +299,33 @@
             <button class="sub-nav-btn" data-loc="screenshots" type="button">Screenshots</button>
             <button class="sub-nav-btn" data-loc="portfolio" type="button">Cyber Portfolio</button>
             <div class="nav-divider"></div>
+            <button class="sub-nav-btn tool" data-file-op="preview" type="button">Preview Organize</button>
             <button class="sub-nav-btn tool" data-file-op="audit" type="button">Folder Audit</button>
             <button class="sub-nav-btn tool" data-file-op="large" type="button">Large Files (&gt;25 MB)</button>
             <button class="sub-nav-btn tool" data-file-op="dups" type="button">Find Duplicates</button>
           </div>
 
           <div class="files-content">
-            <div class="toolbar-row">
-              <input id="filesSearch" class="input" type="search" placeholder="Filter files in current folder..." aria-label="Filter files" />
+            <div class="files-toolbar">
+              <nav id="filesBreadcrumbs" class="breadcrumbs" aria-label="Folder breadcrumbs"></nav>
+              <div class="files-controls">
+                <input id="filesSearch" class="input" type="search" placeholder="Filter files..." aria-label="Filter files" />
+                <select id="filesSort" class="select" aria-label="Sort files">
+                  <option value="name">Sort: Name</option>
+                  <option value="size">Sort: Size</option>
+                  <option value="modified">Sort: Modified</option>
+                </select>
+                <div class="view-toggle" role="group" aria-label="File view mode">
+                  <button id="filesModeGrid" class="icon-btn active" type="button" title="Grid view" aria-label="Grid view">
+                    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                  </button>
+                  <button id="filesModeList" class="icon-btn" type="button" title="List view" aria-label="List view">
+                    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+                  </button>
+                </div>
+              </div>
             </div>
+
             <div id="filesReportBox" class="panel hidden">
               <div class="panel-head">
                 <h2 id="filesReportTitle">Folder Analysis</h2>
@@ -294,7 +333,19 @@
               </div>
               <pre id="filesReportText" class="code-output"></pre>
             </div>
-            <div id="filesGrid" class="files-grid"></div>
+
+            <div class="files-browser-pane">
+              <div id="filesGrid" class="files-grid"></div>
+              <aside id="filePreviewPane" class="preview-pane hidden" aria-label="Selected file preview">
+                <div class="panel-head">
+                  <h2 id="previewFileName">Details</h2>
+                  <button id="previewCloseBtn" class="btn-text" type="button">Close</button>
+                </div>
+                <div id="previewMeta" class="preview-meta"></div>
+                <div id="previewContent" class="preview-content"></div>
+                <div id="previewActions" class="preview-actions"></div>
+              </aside>
+            </div>
           </div>
         </div>
       </section>
@@ -590,6 +641,6 @@
   <!-- ==================== TOAST NOTIFICATIONS ==================== -->
   <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/ui/app.js?v=6"></script>
+  <script src="/ui/app.js?v=7"></script>
 </body>
 </html>
