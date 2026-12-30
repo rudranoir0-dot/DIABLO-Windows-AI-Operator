@@ -144,6 +144,7 @@ def _record_audio_wav(
 
     chunk_frames = int(SAMPLE_RATE * CHUNK_SECONDS)
     frames: list[Any] = []
+    ambient_samples: list[float] = []
     speech_started = False
     elapsed = 0.0
     silence_elapsed = 0.0
@@ -156,21 +157,130 @@ def _record_audio_wav(
             rms = float(np.sqrt(np.mean(np.square(data))))
             elapsed += CHUNK_SECONDS
 
-            if rms >= SILENCE_THRESHOLD:
+            # Calibrate ambient room floor over the first 0.3s
+            if len(ambient_samples) < 3:
+                ambient_samples.append(rms)
+                frames.append(data.copy())
+                continue
+
+            noise_floor = float(np.median(ambient_samples))
+            speech_thresh = max(0.018, noise_floor * 1.85)
+            silence_thresh = max(0.014, noise_floor * 1.35)
+
+            if rms >= speech_thresh:
                 speech_started = True
                 silence_elapsed = 0.0
                 frames.append(data.copy())
             elif speech_started:
                 frames.append(data.copy())
-                silence_elapsed += CHUNK_SECONDS
-                if silence_elapsed >= silence_timeout:
-                    break
+                if rms < silence_thresh:
+                    silence_elapsed += CHUNK_SECONDS
+                    if silence_elapsed >= silence_timeout:
+                        break
+                else:
+                    silence_elapsed = 0.0
             elif elapsed >= start_timeout:
-                return None
+                break
 
     if not frames:
         return None
     return _frames_to_wav_bytes(frames)
+
+
+class InteractiveMicRecorder:
+    """Non-blocking background mic recorder with adaptive silence stop AND manual tap-to-stop."""
+
+    def __init__(self) -> None:
+        self._stop_event = None
+        self._thread = None
+        self.recording: bool = False
+        self.done: bool = False
+        self.level: float = 0.0
+        self.text: str = ""
+        self.error: str = ""
+
+    def start(self, groq_client: Any, max_seconds: float = 15.0) -> None:
+        import threading
+
+        if self.recording:
+            return
+        self._stop_event = threading.Event()
+        self.recording = True
+        self.done = False
+        self.level = 0.0
+        self.text = ""
+        self.error = ""
+
+        def _worker() -> None:
+            try:
+                import numpy as np
+                import sounddevice as sd
+
+                chunk_frames = int(SAMPLE_RATE * CHUNK_SECONDS)
+                frames: list[Any] = []
+                ambient: list[float] = []
+                speech_started = False
+                elapsed = 0.0
+                silence_elapsed = 0.0
+
+                with sd.InputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="float32") as stream:
+                    while elapsed < max_seconds and not self._stop_event.is_set():
+                        data, _overflowed = stream.read(chunk_frames)
+                        rms = float(np.sqrt(np.mean(np.square(data))))
+                        self.level = min(1.0, rms * 10.0)
+                        frames.append(data.copy())
+                        elapsed += CHUNK_SECONDS
+
+                        if len(ambient) < 3:
+                            ambient.append(rms)
+                            continue
+
+                        noise_floor = float(np.median(ambient))
+                        speech_thresh = max(0.018, noise_floor * 1.85)
+                        silence_thresh = max(0.014, noise_floor * 1.35)
+
+                        if rms >= speech_thresh:
+                            speech_started = True
+                            silence_elapsed = 0.0
+                        elif speech_started:
+                            if rms < silence_thresh:
+                                silence_elapsed += CHUNK_SECONDS
+                                if silence_elapsed >= 1.3:
+                                    break
+                            else:
+                                silence_elapsed = 0.0
+                        elif elapsed >= 6.5:
+                            break
+
+                self.recording = False
+                if frames and len(frames) >= 4:
+                    wav_bytes = _frames_to_wav_bytes(frames)
+                    heard = _transcribe_wav(groq_client, wav_bytes)
+                    self.text = heard or ""
+            except Exception as exc:
+                self.error = str(exc)
+            finally:
+                self.recording = False
+                self.done = True
+
+        self._thread = threading.Thread(target=_worker, daemon=True)
+        self._thread.start()
+
+    def stop_and_wait(self, timeout: float = 12.0) -> dict[str, Any]:
+        if self._stop_event is not None:
+            self._stop_event.set()
+        if self._thread is not None and self._thread.is_alive():
+            self._thread.join(timeout=timeout)
+        return self.snapshot()
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "recording": self.recording,
+            "done": self.done,
+            "level": round(self.level, 3),
+            "text": self.text,
+            "error": self.error,
+        }
 
 
 def listen_and_transcribe(groq_client: Any) -> str | None:

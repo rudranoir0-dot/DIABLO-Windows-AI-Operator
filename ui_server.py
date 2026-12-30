@@ -35,6 +35,7 @@ from modules.screen_awareness import (
 from modules.voice import (
     CURRENT_VOICE_KEY,
     NEURAL_VOICES,
+    InteractiveMicRecorder,
     _clean_for_speech,
     _start_audio_playback,
     check_voice_status,
@@ -232,6 +233,7 @@ RULES:
 
 _audio_lock = threading.Lock()
 _current_player: Any = None
+_mic_recorder = InteractiveMicRecorder()
 
 
 def _stop_current_speech() -> None:
@@ -766,6 +768,25 @@ def api_voice_listen() -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="GROQ_API_KEY required in .env for Whisper voice input.")
     text = listen_and_transcribe(CLIENTS["groq"])
     return {"text": text or ""}
+
+
+@app.post("/api/voice/start")
+def api_voice_start() -> dict[str, Any]:
+    _stop_current_speech()
+    if "groq" not in CLIENTS:
+        raise HTTPException(status_code=400, detail="GROQ_API_KEY required in .env for Whisper voice input.")
+    _mic_recorder.start(CLIENTS["groq"])
+    return _mic_recorder.snapshot()
+
+
+@app.get("/api/voice/status")
+def api_voice_status() -> dict[str, Any]:
+    return _mic_recorder.snapshot()
+
+
+@app.post("/api/voice/finish")
+def api_voice_finish() -> dict[str, Any]:
+    return _mic_recorder.stop_and_wait()
 
 
 @app.post("/api/voice/stop")

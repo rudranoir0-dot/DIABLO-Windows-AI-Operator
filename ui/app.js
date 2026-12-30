@@ -5,6 +5,8 @@ const state = {
   mode: "diablo",
   busy: false,
   handsFree: false,
+  isRecording: false,
+  micPollTimer: null,
   allChats: [],
 };
 
@@ -233,34 +235,89 @@ async function sendMessage(text) {
   }
 }
 
-async function listenOnce() {
-  if (state.busy) return;
-  await fetch("/api/voice/stop", { method: "POST" }).catch(() => {});
-  els.micBtn.classList.add("listening");
-  setStatus("Listening on microphone...", true);
-  try {
-    const res = await fetch("/api/voice/listen", { method: "POST" });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Voice error");
-    if (data.text) {
-      await sendMessage(data.text);
-      if (state.handsFree) {
-        setTimeout(() => { if (state.handsFree) listenOnce(); }, 900);
-      }
-    } else {
-      setStatus("No speech detected");
-      state.handsFree = false;
-      els.handsFreeBtn.classList.remove("active");
-      els.handsFreeBtn.textContent = "Voice Loop";
-    }
-  } catch (err) {
-    appendMessage("assistant", `Voice error: ${err.message}`, "");
+function resetMicUi() {
+  state.isRecording = false;
+  if (state.micPollTimer) {
+    clearInterval(state.micPollTimer);
+    state.micPollTimer = null;
+  }
+  els.micBtn.classList.remove("listening");
+  els.chatInput.placeholder = "Ask me anything... (or type /disks, /see, /secaudit, /brief)";
+}
+
+async function handleTranscribedResult(data) {
+  resetMicUi();
+  if (data.error) {
+    appendMessage("assistant", `Microphone error: ${data.error}`, "");
     state.handsFree = false;
     els.handsFreeBtn.classList.remove("active");
     els.handsFreeBtn.textContent = "Voice Loop";
-  } finally {
-    els.micBtn.classList.remove("listening");
-    if (!state.busy) setStatus("Online · Ready to assist");
+    setStatus("Online · Ready to assist");
+    return;
+  }
+  const heard = (data.text || "").trim();
+  if (heard) {
+    els.chatInput.value = heard;
+    await sendMessage(heard);
+    if (state.handsFree) {
+      setTimeout(() => { if (state.handsFree && !state.busy) listenOnce(); }, 900);
+    }
+  } else {
+    setStatus("No speech heard — tap mic and speak clearly");
+    state.handsFree = false;
+    els.handsFreeBtn.classList.remove("active");
+    els.handsFreeBtn.textContent = "Voice Loop";
+  }
+}
+
+async function listenOnce() {
+  // If already recording, tapping the mic button again immediately finishes & transcribes!
+  if (state.isRecording) {
+    if (state.micPollTimer) {
+      clearInterval(state.micPollTimer);
+      state.micPollTimer = null;
+    }
+    setStatus("Transcribing voice...", true);
+    try {
+      const res = await fetch("/api/voice/finish", { method: "POST" });
+      const data = await res.json();
+      await handleTranscribedResult(data);
+    } catch (err) {
+      resetMicUi();
+      appendMessage("assistant", `Voice error: ${err.message}`, "");
+    }
+    return;
+  }
+
+  if (state.busy) return;
+  await fetch("/api/voice/stop", { method: "POST" }).catch(() => {});
+
+  try {
+    const res = await fetch("/api/voice/start", { method: "POST" });
+    const startData = await res.json();
+    if (!res.ok) throw new Error(startData.detail || "Could not start microphone.");
+
+    state.isRecording = true;
+    els.micBtn.classList.add("listening");
+    els.chatInput.placeholder = "Listening... speak now (pause or tap red mic to send)";
+    setStatus("Listening... speak now (tap mic to stop)", true);
+
+    state.micPollTimer = setInterval(async () => {
+      try {
+        const stRes = await fetch("/api/voice/status");
+        const st = await stRes.json();
+        if (st.done) {
+          await handleTranscribedResult(st);
+        } else if (!st.recording) {
+          setStatus("Transcribing voice...", true);
+        }
+      } catch {
+        resetMicUi();
+      }
+    }, 250);
+  } catch (err) {
+    resetMicUi();
+    appendMessage("assistant", `Voice error: ${err.message}`, "");
   }
 }
 
