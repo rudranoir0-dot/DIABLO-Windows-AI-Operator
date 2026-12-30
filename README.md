@@ -37,6 +37,11 @@ flowchart LR
 
 ## Key Capabilities
 
+### Desktop App Interface (`launch_ui.py`, `ui_server.py`, `ui/`)
+- **Standalone 3-Panel Dark Window:** Pure obsidian-black & royal-violet interface launching in a clean borderless desktop app window (`diablo.bat` or Desktop shortcut; pass `diablo.bat --cli` for classic terminal mode).
+- **Live Telemetry Rings:** Auto-refreshing CPU, RAM, and Storage circular gauges (`psutil`).
+- **Interactive Controls:** 5 AI Modes (`Diablo AI`, `Security Mode`, `Coding Mode`, `Creative Mode`, `God Mode`), 3×3 Quick Action tiles, inline screenshot preview cards with `Open Folder`, real-time interactive Approve/Deny permission cards, persistent local chat history, and built-in Voice Mic + Neural TTS toggle.
+
 ### 1. Hands-Free Neural Voice Interface with Barge-In (`modules/voice.py`)
 - **Speech-to-Text (STT):** Captures live microphone audio via `sounddevice` with automatic silence detection and transcribes via **Groq `whisper-large-v3-turbo`**.
 - **Lifelike Neural TTS + Instant Barge-In:** Uses free **Microsoft Edge Neural TTS (`edge-tts`)** (`andrew`, `guy`, `aria`, `sonia`, `ryan`) played natively via Windows `winmm` with automatic offline fallback to Windows SAPI. Start speaking (or tap `Space`) mid-sentence to cut DIABLO off instantly — a 0.6s rolling pre-buffer captures your opening words seamlessly just like Gemini Live.
@@ -95,7 +100,10 @@ flowchart LR
 
 ```text
 DIABLO-Windows-AI-Operator/
-├── agent.py                          # Main REPL, voice loop, model failover & approval gate
+├── agent.py                          # Classic CLI REPL, voice barge-in & approval gate
+├── ui_server.py                      # FastAPI desktop UI backend + live telemetry & approvals
+├── launch_ui.py                      # Standalone desktop app window launcher (Edge/Chrome --app)
+├── ui/                               # 3-panel obsidian-black & royal-violet frontend (HTML/CSS/JS)
 ├── tools.py                          # Unified tool dispatcher
 ├── modules/
 │   ├── applications.py               # Start Menu discovery & app control
@@ -138,7 +146,11 @@ python -m venv venv
 Copy-Item .env.example .env
 # Add your GROQ_API_KEY and/or GEMINI_API_KEY in .env (never commit .env!)
 
-.\venv\Scripts\python.exe agent.py
+# Launch the 3-panel Desktop App Window (or double-click diablo.bat):
+.\diablo.bat
+
+# Or run classic terminal CLI mode:
+.\diablo.bat --cli
 ```
 
 *(Note: Read-only commands and file operations work in a standard terminal. Open PowerShell as **Administrator** only when executing disk shrink/extend/merge actions.)*

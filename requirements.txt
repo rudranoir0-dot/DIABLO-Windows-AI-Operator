@@ -10,4 +10,6 @@ sounddevice
 numpy
 edge-tts
 pillow
+fastapi
+uvicorn
 pytest

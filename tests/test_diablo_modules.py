@@ -216,3 +216,40 @@ def test_screen_awareness_guardrails(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "Safety limit" in too_long
 
 
+def test_desktop_ui_server_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi.testclient import TestClient
+    import ui_server
+
+    monkeypatch.setattr(ui_server, "CHATS_PATH", tmp_path / "ui_chats.json")
+    ui_server.CHATS.clear()
+    client = TestClient(ui_server.app)
+
+    idx = client.get("/")
+    assert idx.status_code == 200
+    assert "Diablo AI" in idx.text
+
+    tel = client.get("/api/telemetry")
+    assert tel.status_code == 200
+    body = tel.json()
+    assert body["status"] == "ok"
+    assert 0 <= body["cpu_percent"] <= 100
+    assert 0 <= body["ram_percent"] <= 100
+
+    # Gated slash command returns interactive approval card instead of executing blindly
+    chat_res = client.post("/api/chat", json={"message": "/screenshot", "mode": "diablo", "speak": False})
+    assert chat_res.status_code == 200
+    pending = chat_res.json()["pending_approval"]
+    assert pending is not None
+    assert pending["tool_name"] == "save_screenshot"
+
+    # Denying cancels cleanly
+    deny_res = client.post("/api/approve", json={"approval_id": pending["id"], "approved": False})
+    assert deny_res.status_code == 200
+    assert "cancelled" in deny_res.json()["reply"].lower()
+
+    # Screenshot path traversal blocked
+    trav = client.get("/api/screenshots/..%2Fagent.py")
+    assert trav.status_code == 404
+
+
+
