@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#000000" />
+  <title>DIABLO — Personal Windows System Operator</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%231c1c1e'/%3E%3Cpath d='M9 9 L14 14.5 L22 14.5 L27 9 L26 21 C26 26.5 22 29.5 18 29.5 C14 29.5 10 26.5 10 21 Z' fill='%23f5f5f7'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="showcase.css?v=1" />
+</head>
+<body>
+  <!-- Fixed Minimal Top Navigation Bar -->
+  <header class="top-nav">
+    <nav class="nav-inner" aria-label="Showcase navigation">
+      <a href="#top" class="nav-brand">
+        <svg viewBox="0 0 36 36" width="16" height="16" aria-hidden="true">
+          <path d="M8 7 L14 14 L22 14 L28 7 L27 21 C27 27 22.5 30 18 30 C13.5 30 9 27 9 21 Z" fill="currentColor" />
+        </svg>
+        <span>DIABLO</span>
+      </a>
+      <a href="#capabilities">Capabilities</a>
+      <a href="#safety">Safety</a>
+      <a href="#architecture">Architecture</a>
+      <a href="https://github.com/rudranoir0-dot/DIABLO-Windows-AI-Operator" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="/" class="nav-cta">Launch App</a>
+    </nav>
+  </header>
+
+  <!-- ==================== 3D SCROLL-DRIVEN LAPTOP HERO ==================== -->
+  <section id="top" class="scroll-stage" aria-label="DIABLO Interactive 3D Laptop Showcase">
+    <div class="stage-sticky">
+      <!-- Keynote Headline (sits behind rising lid, z-index 1) -->
+      <div id="heroHeadline" class="hero-headline">
+        <span class="hero-kicker">DIABLO · Windows System Operator</span>
+        <div class="hero-title-wrap">
+          <h1 class="hero-glow-lg" aria-hidden="true">Built for Windows Intelligence.</h1>
+          <h1 class="hero-glow-sm" aria-hidden="true">Built for Windows Intelligence.</h1>
+          <h1 class="hero-title">Built for Windows Intelligence.</h1>
+        </div>
+        <p class="hero-hint" id="scrollHint">Scroll to open DIABLO</p>
+      </div>
+
+      <!-- Subtle Ambient Screen Glow -->
+      <div id="ambientGlow" class="ambient-glow" aria-hidden="true"></div>
+
+      <!-- 3D Midnight Aluminum Laptop Assembly -->
+      <div class="laptop-rig">
+        <!-- LID / DISPLAY -->
+        <div id="laptopLid" class="laptop-lid">
+          <!-- Outer Aluminum Back Shell -->
+          <div class="lid-back">
+            <svg viewBox="0 0 36 36" width="38" height="38" class="lid-emblem" aria-hidden="true">
+              <path d="M8 7 L14 14 L22 14 L28 7 L27 21 C27 27 22.5 30 18 30 C13.5 30 9 27 9 21 Z" fill="currentColor" />
+            </svg>
+          </div>
+
+          <!-- Inner Glass Bezel & Screen -->
+          <div class="lid-front">
+            <div class="camera-notch" aria-hidden="true"><span class="camera-lens"></span></div>
+            <div class="screen-glare" aria-hidden="true"></div>
+
+            <!-- Screen Power-On Layer -->
+            <div id="screenPowerLayer" class="screen-power">
+              <!-- INTERACTIVE DIABLO DESKTOP UI INSIDE THE LAPTOP SCREEN -->
+              <div id="diabloMiniApp" class="diablo-mini">
+                <!-- Mini Sidebar -->
+                <aside class="dm-sidebar">
+                  <div class="dm-brand">
+                    <span class="dm-mark">
+                      <svg viewBox="0 0 36 36" width="12" height="12"><path d="M8 7 L14 14 L22 14 L28 7 L27 21 C27 27 22.5 30 18 30 C13.5 30 9 27 9 21 Z" fill="currentColor"/></svg>
+                    </span>
+                    <div>
+                      <strong>DIABLO</strong>
+                      <small>Windows 11</small>
+                    </div>
+                  </div>
+                  <div class="dm-nav" role="tablist" aria-label="DIABLO screen views">
+                    <button class="dm-tab active" data-dm-tab="overview" type="button">Overview</button>
+                    <button class="dm-tab" data-dm-tab="security" type="button">Security Centre</button>
+                    <button class="dm-tab" data-dm-tab="files" type="button">File Intelligence</button>
+                    <button class="dm-tab" data-dm-tab="assistant" type="button">AI Assistant</button>
+                  </div>
+                  <div class="dm-foot">
+                    <span class="dm-dot"></span>
+                    <span>GEMINI · Ready</span>
+                  </div>
+                </aside>
+
+                <!-- Mini Main Content -->
+                <div class="dm-main">
+                  <!-- Tab 1: Overview -->
+                  <div class="dm-pane active" data-dm-pane="overview">
+                    <div class="dm-head">
+                      <div><strong>Overview</strong><span>Live Windows host telemetry</span></div>
+                      <span class="dm-badge ok">All Systems Healthy</span>
+                    </div>
+                    <div class="dm-metrics">
+                      <div class="dm-m"><span>CPU</span><strong>24%</strong><div class="dm-bar"><i class="w-24"></i></div></div>
+                      <div class="dm-m"><span>Memory</span><strong>58%</strong><div class="dm-bar"><i class="w-58"></i></div></div>
+                      <div class="dm-m"><span>Storage (C:)</span><strong>64%</strong><div class="dm-bar"><i class="w-64"></i></div></div>
+                    </div>
+                    <div class="dm-card">
+                      <div class="dm-row"><span>Microsoft Defender Real-Time</span><span class="dm-badge ok">Protected</span></div>
+                      <div class="dm-row"><span>Windows Firewall (3 Profiles)</span><span class="dm-badge ok">3/3 Active</span></div>
+                      <div class="dm-row"><span>User Account Control (UAC)</span><span class="dm-badge ok">Enabled</span></div>
+                      <div class="dm-row"><span>System Partition Lock (C:)</span><span class="dm-badge info">Enforced</span></div>
+                    </div>
+                  </div>
+
+                  <!-- Tab 2: Security Centre -->
+                  <div class="dm-pane" data-dm-pane="security">
+                    <div class="dm-head">
+                      <div><strong>Security Centre</strong><span>Read-only defensive inspection</span></div>
+                      <span class="dm-badge info">Audit Logged</span>
+                    </div>
+                    <div class="dm-card">
+                      <div class="dm-row"><span>Listening Ports Audit</span><span class="dm-mono">TCP/UDP mapped to PID</span></div>
+                      <div class="dm-row"><span>Startup Persistence Keys</span><span class="dm-mono">HKCU / HKLM Run</span></div>
+                      <div class="dm-row"><span>Local File Hashing</span><span class="dm-mono">MD5 · SHA-1 · SHA-256</span></div>
+                      <div class="dm-row"><span>Cross-Origin CSRF &amp; CSP Guard</span><span class="dm-badge ok">Active</span></div>
+                    </div>
+                  </div>
+
+                  <!-- Tab 3: File Intelligence -->
+                  <div class="dm-pane" data-dm-pane="files">
+                    <div class="dm-head">
+                      <div><strong>File Intelligence</strong><span>Desktop › Projects</span></div>
+                      <span class="dm-badge ok">1-Click Undo</span>
+                    </div>
+                    <div class="dm-card">
+                      <div class="dm-row"><span>Safe Batch Organization</span><span class="dm-mono">Dry-run preview first</span></div>
+                      <div class="dm-row"><span>Duplicate &amp; Large File Finder</span><span class="dm-mono">SHA-256 verified</span></div>
+                      <div class="dm-row"><span>Document Content Search</span><span class="dm-mono">PDF · DOCX · XLSX</span></div>
+                      <div class="dm-row"><span>Approved Directory Sandbox</span><span class="dm-badge info">Enforced</span></div>
+                    </div>
+                  </div>
+
+                  <!-- Tab 4: AI Assistant -->
+                  <div class="dm-pane" data-dm-pane="assistant">
+                    <div class="dm-head">
+                      <div><strong>AI Assistant</strong><span>Voice · Vision · Human-in-the-Loop</span></div>
+                      <span class="dm-badge warn">Approval Active</span>
+                    </div>
+                    <div class="dm-chat">
+                      <div class="dm-msg user">Organize my loose Desktop files safely</div>
+                      <div class="dm-msg ai">
+                        <div class="dm-approval-title">Approval Required: Organize Desktop (undoable)</div>
+                        <div class="dm-mono">report.pdf → Desktop\Documents\report.pdf</div>
+                        <div class="dm-mono">budget.xlsx → Desktop\Spreadsheets\budget.xlsx</div>
+                        <div class="dm-approval-btns">
+                          <span class="dm-btn-p">Approve</span>
+                          <span class="dm-btn-d">Deny</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HINGE -->
+        <div class="laptop-hinge" aria-hidden="true"></div>
+
+        <!-- BASE CHASSIS / KEYBOARD / TRACKPAD -->
+        <div class="laptop-base">
+          <div id="keyboardGlow" class="keyboard-glow" aria-hidden="true"></div>
+
+          <div class="deck-top">
+            <div class="speaker-grille" aria-hidden="true"></div>
+            <div id="keyboardWell" class="keyboard-well" aria-hidden="true"></div>
+            <div class="speaker-grille" aria-hidden="true"></div>
+          </div>
+
+          <div class="trackpad-zone">
+            <div id="trackpadGlow" class="trackpad-glow" aria-hidden="true">
+              <div class="tg-beam"></div>
+              <div class="tg-bloom"></div>
+            </div>
+            <div class="trackpad" aria-hidden="true"></div>
+            <div class="lip-notch" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== BELOW-THE-FOLD EDITORIAL SECTIONS ==================== -->
+  <main class="content-sections">
+    <section id="capabilities" class="section">
+      <div class="section-head">
+        <h2>Engineered for real Windows operations.</h2>
+        <p>Every panel in DIABLO talks directly to live Windows telemetry, security tools, file intelligence, and disk topology—zero simulated stats.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <h3>Security Centre</h3>
+          <p>Inspect Microsoft Defender, Real-Time &amp; Tamper Protection, Firewall profiles, UAC, open TCP/UDP ports, startup persistence, and local file hashes.</p>
+        </article>
+        <article class="feature-card">
+          <h3>File Intelligence</h3>
+          <p>Browse approved folders with breadcrumbs, Grid/List views, live file preview, duplicate detection, and deterministic batch organization with 1-click undo.</p>
+        </article>
+        <article class="feature-card">
+          <h3>Voice &amp; Screen Vision</h3>
+          <p>Speak naturally via Groq Whisper, hear neural responses with instant Esc interruption, and analyze your live screen in memory with Gemini Vision.</p>
+        </article>
+        <article class="feature-card">
+          <h3>System &amp; Disk Control</h3>
+          <p>Live CPU &amp; Memory trend charts, running window management (shell-protected), and GPT/MBR disk preflight planning with OS partition locks.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="safety" class="section">
+      <div class="section-head">
+        <h2>Trustworthy by design.</h2>
+        <p>Beautiful when it works, understandable when something goes wrong, and strictly gated before any sensitive action.</p>
+      </div>
+      <div class="safety-list">
+        <div class="safety-item"><strong>Human-in-the-Loop Approvals</strong><span>Shows affected files and destinations before creating, moving, closing, or capturing anything.</span></div>
+        <div class="safety-item"><strong>Typed Destructive Confirmations</strong><span>Destructive volume operations require exact typed confirmation phrases and block C: unconditionally.</span></div>
+        <div class="safety-item"><strong>Hardened Local API &amp; Audit Trail</strong><span>Strict CSP, cross-origin CSRF/Host protection, automatic key redaction, and an inspectable audit log.</span></div>
+        <div class="safety-item"><strong>External AI Transparency</strong><span>Clearly labels Local Only commands versus prompts sent to external AI providers.</span></div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section cta-band">
+      <h2>Ready to run DIABLO on Windows?</h2>
+      <p>Open the live local desktop interface or explore the complete open-source repository and SwiftUI iPhone companion architecture.</p>
+      <div class="cta-actions">
+        <a href="/" class="btn-primary">Open DIABLO Desktop</a>
+        <a href="https://github.com/rudranoir0-dot/DIABLO-Windows-AI-Operator" target="_blank" rel="noopener noreferrer" class="btn-secondary">View on GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>DIABLO · Windows System Operator by RudraNoir</span>
+  </footer>
+
+  <script src="showcase.js?v=1"></script>
+</body>
+</html>

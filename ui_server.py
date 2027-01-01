@@ -50,6 +50,7 @@ from tools import run_tool
 
 BASE_DIR = Path(__file__).resolve().parent
 UI_DIR = BASE_DIR / "ui"
+SHOWCASE_DIR = BASE_DIR / "showcase"
 CHATS_PATH = BASE_DIR / "logs" / "ui_chats.json"
 AUDIT_LOG_PATH = BASE_DIR / "logs" / "audit.jsonl"
 
@@ -794,6 +795,8 @@ async def security_headers(request, call_next):
 
 if UI_DIR.is_dir():
     app.mount("/ui", StaticFiles(directory=str(UI_DIR)), name="ui")
+if SHOWCASE_DIR.is_dir():
+    app.mount("/showcase", StaticFiles(directory=str(SHOWCASE_DIR), html=True), name="showcase")
 
 
 class ChatRequest(BaseModel):
